@@ -7,7 +7,6 @@ import {
 import { LancerItem, LancerSKILL } from "foundryvtt-lancer/item/lancer-item";
 import type { ActionData } from "foundryvtt-lancer/models/bits/action";
 import { debug } from "./log.js";
-import { imgs } from "./images.js";
 import {
   ActionItem,
   ActivationLabels,
@@ -16,6 +15,7 @@ import {
   bondSubMenuData,
   ENTRY_TYPE,
   getActorActionItems,
+  getNpcActions,
   itemSubMenuData,
   RemapAction,
   weaponsByMount,
@@ -24,6 +24,9 @@ import { SimpleActionMacros } from "./actions/macro.js";
 import { get, getCombatant, pilotForMech, visitSubMenuItems } from "./adapters/helpers.js";
 import { activateCoreSystem, activateSystem, getItem } from "./actions/item.js";
 import attributeLooks from "./adapters/attributes.js";
+import "./LancerTheme.js";
+import "./automations/index.js";
+import { actions, overcharge } from "./actions/system.js";
 
 const isInvade = (a: Pick<ActionData, "activation">) => a.activation === "Invade";
 
@@ -91,12 +94,6 @@ const Groups = {
       actorTypes: [ENTRY_TYPE.DEPLOYABLE],
     },
   },
-  /*utility: {
-    systemId: "utility-systems",
-    label: "Utility",
-    icon: "cci cci-mech-system",
-    type: "submenu",
-  },*/
   recallDeployable: {
     systemId: "recall-deployable",
     label: "Recall",
@@ -108,48 +105,6 @@ const Groups = {
     },
   },
 } satisfies Record<string, SuperCategory>;
-type ActionMap = Record<string, SubMenuItem>;
-
-// In order to favorite, all non-item ids will need to start with macro-
-// Basic routing, by using the id and starts with you can id thing that map to the same aciton, e.g. basic-attack/basic-attack-ram
-const actions = {
-  overcharge: {
-    id: "overcharge",
-    name: "Overcharge",
-    cost: ActivationTypeIcon.Free,
-    img: "systems/lancer/assets/icons/macro-icons/overcharge.svg",
-    description: `Once per turn, you can OVERCHARGE your mech, allowing you to make any quick action as a free action – even actions you have already taken this turn.`,
-  },
-  improvised_attack: {
-    id: "basic-attack-improvised",
-    name: "Improvised Attack",
-    img: imgs.lancer.mech_weapon,
-    cost: ActivationTypeIcon.Full,
-    description:
-      "Make a melee or ranged attack using a non-weapon object or piece of terrain. On a hit, deal 1d6 AP kinetic damage.",
-  },
-  basic_attack: {
-    id: "basic-attack",
-    name: `Basic Attack`,
-    cost: ActivationTypeIcon.Quick,
-    img: imgs.la.underhand,
-    description: "Just roll to hit, useful for grapple and the likes.",
-  },
-} satisfies ActionMap;
-
-/**
- * To build the overchage item, we need to know the cost by looking it up.
- * @param actor
- */
-function overcharge(actor: LancerMECH): SubMenuItem {
-  const cost = actor.system.overcharge.valueOf();
-  let costs = actor.system.overcharge_sequence.split(",");
-  const seq = costs[Math.min(cost, costs.length)];
-  return {
-    ...actions.overcharge,
-    cost: `${actions.overcharge.cost} ${seq} Heat`,
-  };
-}
 
 function _isCategoryVisible(visibility: CategoryVisibility, actor: LancerActor) {
   if (!visibility || !visibility.mode || visibility.mode === "all") return true;
@@ -416,10 +371,9 @@ Hooks.once("stylish-action-hud.apiReady", (api: StylishActionHudAPI) => {
 
       // Send macros to our base adapter.
       if (itemId.startsWith("macro-")) return super.useItem(actor, itemId);
-
       if (itemId === actions.overcharge.id) return actor.beginOverchargeFlow();
-      if (itemId.startsWith("basic-attack")) return actor.beginBasicAttackFlow("Basic Attack");
-      if (itemId.startsWith("basic-tech")) return actor.beginBasicTechAttackFlow("Basic Tech");
+      if (itemId === actions.basic_attack.id) return actor.beginBasicAttackFlow("Basic Attack");
+      if (itemId === actions.damage_flow.id) return actor.beginDamageFlow();
       // We built an encoded id for system activations. Go specialized to general-purpose system flows.
       if (
         itemId.includes("system.core_system") &&
@@ -460,7 +414,7 @@ Hooks.once("stylish-action-hud.apiReady", (api: StylishActionHudAPI) => {
     }
 
     override getActionCategories(actor: LancerActor): ActionMenuCategory[] {
-      let core = this.getDefaultLayout()
+      return this.getDefaultLayout()
         .filter((a) => _isCategoryVisible(a.visibility, actor))
         .filter((a) => {
           // Leave activate on, if you got activations.
@@ -474,7 +428,6 @@ Hooks.once("stylish-action-hud.apiReady", (api: StylishActionHudAPI) => {
           icon: cat.icon,
           type: cat.type,
         }));
-      return core;
     }
 
     // Dramatically simplified from core stylish hud.
@@ -524,7 +477,7 @@ Hooks.once("stylish-action-hud.apiReady", (api: StylishActionHudAPI) => {
     _buildCompconFlow(actor: LancerMECH | LancerNPC | LancerPILOT) {
       const base = CompconFLow(actor);
       const { protocol, quick, full, free, reactions } = base.items;
-      let mechActionItems = getActorActionItems(actor);
+      let mechActionItems = actor.is_mech() ? getActorActionItems(actor) : [];
       let pilotActionTimes = actor.is_mech() ? getActorActionItems(pilotForMech(actor)) : [];
       let mechHeader = {
         id: "none",
@@ -641,6 +594,18 @@ Hooks.once("stylish-action-hud.apiReady", (api: StylishActionHudAPI) => {
 
     _buildTechActivations(actor: LancerActor): _SubMenuData {
       // ToDO: We should also add the item as a header for each action/pair of actins.
+      let actions: ActionItem[] = [];
+      if (actor.is_npc()) {
+        actions.push(...getNpcActions());
+      }
+      if (actor.is_mech()) {
+        actions.push(...getActorActionItems(actor));
+        let pactions = getActorActionItems(pilotForMech(actor));
+        actions.push(...pactions);
+      }
+      if (actor.is_pilot()) {
+        actions.push(...getActorActionItems(actor));
+      }
       const keyItems: Record<keyof typeof ActivationLabels, SubMenuItem[]> = Object.fromEntries(
         Object.keys(ActivationLabels).map((k) => [k, []]),
       ) as Record<keyof typeof ActivationLabels, SubMenuItem[]>;
@@ -648,11 +613,6 @@ Hooks.once("stylish-action-hud.apiReady", (api: StylishActionHudAPI) => {
       const tabLabels: Record<keyof typeof ActivationLabels, string> = {
         ...ActivationLabels,
       } as Record<keyof typeof ActivationLabels, string>;
-      const actions = getActorActionItems(actor);
-      if (actor.is_mech()) {
-        let pactions = getActorActionItems(pilotForMech(actor));
-        actions.push(...pactions);
-      }
       actions
         .map((ai) => ({
           item: ai.item,

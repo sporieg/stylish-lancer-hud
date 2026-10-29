@@ -35,7 +35,7 @@
     ]
   },
   "esmodules": ["scripts/LancerSystemAdapter.js", "scripts/statuses.js"],
-  "styles": ["styles/stylefix.css"],
+  "styles": ["styles/stylefix.css", "styles/theme-lancer.css"],
   "languages": [],
   "url": "#{URL}#",
   "manifest": "#{MANIFEST}#",

@@ -1,12 +1,10 @@
-import { LancerActor, type LancerMECH, LancerPILOT } from "foundryvtt-lancer/actor/lancer-actor";
+import { type LancerMECH, LancerPILOT } from "foundryvtt-lancer/actor/lancer-actor";
 import { ActionData } from "foundryvtt-lancer/models/bits/action";
 import {
   LancerBOND,
   LancerFRAME,
   LancerItem,
-  LancerMECH_SYSTEM,
   LancerMECH_WEAPON,
-  LancerTALENT,
   LancerWEAPON_MOD,
 } from "foundryvtt-lancer/item/lancer-item";
 import { imgs } from "../images.js";
@@ -22,9 +20,9 @@ import type {
 
 export type EntryTypeValue = `${EntryType}`;
 export type ActivationTypeValue = `${ActivationType}`;
-type RangeTypeValue = `${RangeType}`;
-type DamageTypeValue = `${DamageType}`;
-type AttackTypeValue = `${AttackType}`;
+type _RangeTypeValue = `${RangeType}`;
+type _DamageTypeValue = `${DamageType}`;
+type _AttackTypeValue = `${AttackType}`;
 // Copied from foundryvtt-lancer/enums, actual values get borked in foundry loading.
 export const ENTRY_TYPE = {
   CORE_BONUS: "core_bonus",
@@ -125,11 +123,11 @@ export const ACTIVATION_TAG_MAP = {
 type ActivationKey = keyof typeof ACTIVATION_TAG_MAP;
 type ActivationValue = (typeof ACTIVATION_TAG_MAP)[ActivationKey];
 
-const actionTags = Object.values(ACTIVATION_TAG_MAP) as ActivationValue[];
+const _actionTags = Object.values(ACTIVATION_TAG_MAP) as ActivationValue[];
 type InvertedActivationMap = {
   [K in ActivationValue]: ActivationKey;
 };
-const INVERTED_ACTIVATION_TAG_MAP = Object.fromEntries(
+const _INVERTED_ACTIVATION_TAG_MAP = Object.fromEntries(
   Object.entries(ACTIVATION_TAG_MAP).map(([key, value]) => [value, key]),
 ) as InvertedActivationMap;
 
@@ -337,8 +335,8 @@ export function itemSubMenuData(item: LancerItem): SubMenuItem {
   };
 }
 
-let bondAvailable = `<i class="mdi mdi-hexagon-slice-6 power-uses-hex"></i>`;
-let bondExausted = `<i class="mdi mdi-hexagon-outline power-uses-hex"></i>`;
+let _bondAvailable = `<i class="mdi mdi-hexagon-slice-6 power-uses-hex"></i>`;
+let _bondExausted = `<i class="mdi mdi-hexagon-outline power-uses-hex"></i>`;
 export function bondSubMenuData(bond: LancerBOND): SubMenuItem[] {
   return bond.system.powers
     .filter((p) => p.unlocked)
@@ -363,6 +361,10 @@ export function bondSubMenuData(bond: LancerBOND): SubMenuItem[] {
   "initialized": 0
 }*/
 
+export function getNpcActions(): ActionItem[] {
+  return [];
+}
+
 /**
  * Slice up the loadout into something flatter and easier to work with for a menu.
  *
@@ -372,7 +374,7 @@ export function bondSubMenuData(bond: LancerBOND): SubMenuItem[] {
  *
  * e.g.  getActionActionItem(actor).filter(byActionType("Protocol"))
  */
-export function getActorActionItems(actor?: LancerActor): ActionItem[] {
+export function getActorActionItems(actor?: LancerMECH | LancerPILOT): ActionItem[] {
   // NPCS have other tags, we will need to reverse this out maybe?
   // const tagLid = ACTIVATION_TAG_MAP[activationType];
   // We need an item/action/index ste
@@ -391,11 +393,11 @@ export function getActorActionItems(actor?: LancerActor): ActionItem[] {
           options.push(coreSystem(item));
         }
         const acts = la().getItemActions(item) as ActionData[];
-        const { cost, description } = tagsCostAndDescription(item);
+        const { cost } = tagsCostAndDescription(item);
         const usable = isUsableItem(item);
         //Try and match to a light theme image if one matches well.
         let img = ENTRY_TYPE_IMG_MAP[item.type.toUpperCase()] ?? item.img;
-        const name = usable
+        const _name = usable
           ? item.name
           : `<s class="horus--subtle" style="opacity:0.7;color:#e50000;">${item.name}</s>`;
         if (acts.length > 0) {

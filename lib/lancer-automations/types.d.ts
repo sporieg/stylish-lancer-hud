@@ -1114,16 +1114,16 @@ interface LancerAutomationsAPI {
 
 // ReactionConfig
 
-type ReactionCallback = (
+type ReactionCallback<T extends TriggerDataBase = TriggerData> = (
   triggerType: TriggerType | CustomTriggerType,
-  triggerData: TriggerData,
+  triggerData: T,
   reactorToken: Token,
   item: any,
   activationName: string,
   api: LancerAutomationsAPI
 ) => any;
 
-interface ReactionConfig {
+interface ReactionConfig<T extends TriggerDataBase = TriggerData> {
   category?: string;
   itemType?: string;
   triggers: (TriggerType | CustomTriggerType)[];
@@ -1150,19 +1150,19 @@ interface ReactionConfig {
   dispositionFilter?: string[];
   onInit?: ((token: Token, item: any, api: LancerAutomationsAPI) => Promise<void>) | string;
   onMessage?: ((triggerType: TriggerType, data: any, reactorToken: Token, item: any, activationName: string, api: LancerAutomationsAPI) => Promise<void>) | string;
-  evaluate?: ReactionCallback | string;
-  activationCode?: ReactionCallback | string;
+  evaluate?: ReactionCallback<T> | string;
+  activationCode?: ReactionCallback<T> | string;
   triggerDescription?: string;
   effectDescription?: string;
   comments?: string;
   [key: string]: any;
 }
 
-interface ReactionGroup {
+interface ReactionGroup  {
   category?: string;
   itemType?: string;
   enabled?: boolean;
-  reactions: ReactionConfig[];
+  reactions: ReactionConfig<any>[];
   [key: string]: any;
 }
 
