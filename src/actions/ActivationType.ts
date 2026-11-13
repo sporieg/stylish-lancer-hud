@@ -1,10 +1,11 @@
-import { type LancerMECH, LancerPILOT } from "foundryvtt-lancer/actor/lancer-actor";
+import { type LancerMECH, LancerNPC, LancerPILOT } from "foundryvtt-lancer/actor/lancer-actor";
 import { ActionData } from "foundryvtt-lancer/models/bits/action";
 import {
   LancerBOND,
   LancerFRAME,
   LancerItem,
   LancerMECH_WEAPON,
+  LancerNPC_FEATURE,
   LancerWEAPON_MOD,
 } from "foundryvtt-lancer/item/lancer-item";
 import { imgs } from "../images.js";
@@ -108,7 +109,7 @@ export const ActivationTypeIcon = {
   Protocol: `<i class="cci cci-protocol" style="font-size:1.15em;margin-right:5px;vertical-align:middle;flex-shrink:0;"></i>`,
   Free: `<i class="cci cci-free-action" style="font-size:1.15em;margin-right:5px;vertical-align:middle;flex-shrink:0;"></i>`,
 };
-export const ACTIVATION_TAG_MAP = {
+export const ACTIVATION_TAG_MAP: Record<ActivationTypeValue, string> = {
   Quick: "tg_quick_action",
   Full: "tg_full_action",
   "Quick Tech": "tg_quick_tech",
@@ -116,18 +117,18 @@ export const ACTIVATION_TAG_MAP = {
   Protocol: "tg_protocol",
   Reaction: "tg_reaction",
   Free: "tg_free_action",
-  Deactivate: "tg_deactivate",
+  //Deactivate: "tg_deactivate",
   Invade: "tg_invade",
+  None: "????",
+  Passive: "???",
+  Other: "????",
 };
-
-type ActivationKey = keyof typeof ACTIVATION_TAG_MAP;
-type ActivationValue = (typeof ACTIVATION_TAG_MAP)[ActivationKey];
-
-const _actionTags = Object.values(ACTIVATION_TAG_MAP) as ActivationValue[];
+type ActivationValue = (typeof ACTIVATION_TAG_MAP)[ActivationTypeValue];
+const actionTags = Object.values(ACTIVATION_TAG_MAP) as ActivationValue[];
 type InvertedActivationMap = {
-  [K in ActivationValue]: ActivationKey;
+  [K in ActivationValue]: ActivationTypeValue;
 };
-const _INVERTED_ACTIVATION_TAG_MAP = Object.fromEntries(
+const INVERTED_ACTIVATION_TAG_MAP = Object.fromEntries(
   Object.entries(ACTIVATION_TAG_MAP).map(([key, value]) => [value, key]),
 ) as InvertedActivationMap;
 
@@ -150,7 +151,6 @@ function la(): LancerAutomationsAPI {
 
 export function isUsableItem(item: LancerItem) {
   let system = item.system;
-
   if ("destroyed" in system && system.destroyed) return false;
   if (item.is_npc_feature() && item.system.charged) return false;
   if ("isLoading" in system && item.isLoading() && "loaded" in system && !system.loaded)
@@ -361,8 +361,47 @@ export function bondSubMenuData(bond: LancerBOND): SubMenuItem[] {
   "initialized": 0
 }*/
 
-export function getNpcActions(): ActionItem[] {
-  return [];
+export function getNpcActions(npc: LancerNPC): ActionItem[] {
+  if (!npc) return [];
+  let loadOut = npc.loadoutHelper
+    .listLoadout()
+    .filter(
+      (itm): itm is LancerNPC_FEATURE =>
+        itm.is_npc_feature() && itm.system.tags.some((t) => actionTags.includes(t.lid)),
+    )
+    .map(mapNPCFeature);
+  console.table(loadOut);
+  return loadOut;
+}
+
+function mapNPCFeature(item: LancerNPC_FEATURE): ActionItem {
+  const sys = item.system;
+  const charged = !sys.tags.some((t) => t.is_recharge) || sys.charged;
+  const destroyed = sys.destroyed;
+  const loaded = !sys.tags.some((t) => t.is_loading) || sys.loaded;
+  const uses = !sys.tags.some((t) => t.is_limited) || sys.uses.value > sys.uses.min;
+  let usable = charged && !destroyed && loaded && uses;
+  // You better not have two
+  const tg_active = sys.tags.find((t) => actionTags.includes(t.lid));
+  const name = usable ? item.name : `<s class="horus--subtle">${item.name}</s>`;
+  return {
+    item: item,
+    actions: [
+      {
+        action: {
+          // @ts-ignore
+          activation: INVERTED_ACTIVATION_TAG_MAP[tg_active.lid],
+        },
+        subMenuItem: {
+          id: item.id,
+          name,
+          description: item.system.effect,
+          img: ENTRY_TYPE_IMG_MAP[item.type],
+          isExhausted: !usable,
+        },
+      },
+    ],
+  };
 }
 
 /**
@@ -386,6 +425,7 @@ export function getActorActionItems(actor?: LancerMECH | LancerPILOT): ActionIte
     loadOut
       // They have special rendering and npc is defered work.
       .filter((i) => !(i.is_mech_weapon() || i.is_weapon_mod() || i.is_npc_feature()))
+      // But george, by gun as a quick ability?  Where is it?  Muddle fudger
       .flatMap((item): ActionItem[] => {
         const itemId = item.id;
         const options: ActionItem[] = [];
@@ -394,13 +434,10 @@ export function getActorActionItems(actor?: LancerMECH | LancerPILOT): ActionIte
         }
         const acts = la().getItemActions(item) as ActionData[];
         const { cost } = tagsCostAndDescription(item);
-        const usable = isUsableItem(item);
         //Try and match to a light theme image if one matches well.
         let img = ENTRY_TYPE_IMG_MAP[item.type.toUpperCase()] ?? item.img;
-        const _name = usable
-          ? item.name
-          : `<s class="horus--subtle" style="opacity:0.7;color:#e50000;">${item.name}</s>`;
         if (acts.length > 0) {
+          let usable = isUsableItem(item);
           options.push({
             item,
             actions: acts.map((action, idx) => {

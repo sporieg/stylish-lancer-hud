@@ -2,8 +2,16 @@ import { whiteIcon } from "./utils.js";
 
 const INTERDICTION_NAME = "Friendly Interdiction";
 const INTERDICTION_FLAG = "interdictionSourceId";
+const EFFECT_NAME = "DeathCounterBigShield";
 
 function enableShieldVisual(token: any) {
+  // Don't add the shield if it already exists on this token
+  const existingShield = Sequencer.EffectManager.getEffects({
+    object: token,
+    name: EFFECT_NAME,
+  });
+
+  if (existingShield.length > 0) return;
   return new Sequence()
     .effect("jb2a.shield.01.intro")
     .atLocation(token)
@@ -11,6 +19,7 @@ function enableShieldVisual(token: any) {
     .scaleToObject(2, { uniform: true })
     .effect("jb2a.shield.01.loop.blue")
     .fadeIn(300)
+    .name(EFFECT_NAME)
     .persist()
     .attachTo(token, { bindVisibility: true })
     .scaleToObject(2, { uniform: true })
@@ -23,7 +32,7 @@ function endShieldVisual(token: any) {
     .atLocation(token)
     .scaleToObject(2, { uniform: true })
     .waitUntilFinished(-400)
-    .thenDo(() => Sequencer.EffectManager.endEffects({ object: token }))
+    .thenDo(() => Sequencer.EffectManager.endEffects({ object: token, name: EFFECT_NAME }))
     .play();
 }
 
@@ -58,6 +67,7 @@ export const deathcounterAutomation: ReactionGroup = {
               const entry = (data?.targets ?? []).find(
                 (target) => target?.target?.id === context?.ownerTokenId,
               );
+              console.log("Bastion Hit?", entry?.hit);
               return entry?.hit === true;
             },
           },
@@ -67,15 +77,17 @@ export const deathcounterAutomation: ReactionGroup = {
       },
     },
     {
-      triggers: ["onRoundStart"],
+      triggers: ["onRoundStart", "onActivation"],
+      /*triggerSelf: false,
+      triggerOther: false,*/
+      autoActivate: true,
+      activationType: "code",
+      onlyOnSourceMatch: true,
       evaluate() {
         return true;
       },
-      async activationCode(
-        _triggerType: TriggerType | CustomTriggerType,
-        triggerData: TriggerData,
-      ) {
-        await enableShieldVisual(triggerData.token);
+      async activationCode(_triggerType, _triggerData, reactorToken) {
+        if (_triggerType === "onRoundStart") await enableShieldVisual(reactorToken);
       },
     },
     {

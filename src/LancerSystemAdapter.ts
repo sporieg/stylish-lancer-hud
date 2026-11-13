@@ -122,85 +122,115 @@ function _isCategoryVisible(visibility: CategoryVisibility, actor: LancerActor) 
 
   return true;
 }
-/**
- * Use a function to always create a new set of actions each time.
- * @constructor
- */
-const FlowItems = () => ({
-  mech: {
-    protocol: [] as SubMenuItem[],
-    quick: [
-      SimpleActionMacros.Skirmish,
-      SimpleActionMacros.Invade_Proper,
-      SimpleActionMacros.Deploy_Item,
-      SimpleActionMacros.Lock_On,
-      SimpleActionMacros.Hide,
-      SimpleActionMacros.Search,
-      SimpleActionMacros.Scan,
-      SimpleActionMacros.Bolster,
-      SimpleActionMacros.Eject,
-      actions.basic_attack,
-      SimpleActionMacros.Ram,
-      SimpleActionMacros.Grapple_Choice,
-    ],
-    full: [
-      SimpleActionMacros.Barrage,
-      SimpleActionMacros.Disengage,
-      SimpleActionMacros.Stabilize,
-      SimpleActionMacros.Dismount,
-      actions.improvised_attack,
-      SimpleActionMacros.Boot_Up,
-    ],
-    free: [] as SubMenuItem[],
-    reactions: [SimpleActionMacros.Overwatch, SimpleActionMacros.Brace],
+
+const CompconHeaders = {
+  combatMacros: {
+    name: "Combat",
+    isHeader: true,
   },
-  npc: {
-    protocol: [] as SubMenuItem[],
-    quick: [
-      SimpleActionMacros.Skirmish,
-      SimpleActionMacros.Invade_Proper,
-      SimpleActionMacros.Deploy_Item,
-      SimpleActionMacros.Lock_On,
-      SimpleActionMacros.Hide,
-      SimpleActionMacros.Search,
-      actions.basic_attack,
-      SimpleActionMacros.Ram,
-      SimpleActionMacros.Grapple_Choice,
-    ],
-    full: [
-      SimpleActionMacros.Barrage,
-      SimpleActionMacros.Disengage,
-      SimpleActionMacros.Stabilize,
-      actions.improvised_attack,
-      SimpleActionMacros.Boot_Up,
-    ],
-    free: [] as SubMenuItem[],
-    reactions: [SimpleActionMacros.Overwatch],
+  techMacros: {
+    name: "Tech",
+    isHeader: true,
   },
-});
+  otherMacros: {
+    name: "Other",
+    isHeader: true,
+  },
+} satisfies Record<string, SubMenuHeaderItem>;
+
+interface CompconSubMenuData extends Record<string, unknown> {
+  title: string;
+  theme?: string;
+  hasTabs?: boolean;
+  hasSubTabs?: boolean;
+  items: SidebarSubMenuItems;
+  tabLabels?: Record<string, string>;
+  tabTooltips?: Record<string, string>;
+  subTabLabels?: Record<string, Record<string, string>>;
+}
+
+const CompconLabels = {
+  protocol: `${ActivationTypeIcon.Protocol}Prtcl`,
+  quick: `${ActivationTypeIcon.Quick}\nQuick`,
+  full: `${ActivationTypeIcon.Full}Full`,
+  free: `${ActivationTypeIcon.Free}Free`,
+  reactions: `${ActivationTypeIcon.Reaction}Rct`,
+};
+
+const CompconTabLabels: Record<string, string> = {
+  all: "All",
+  mech: "Mech",
+  npc: "NPC",
+  pilot: "Pilot",
+};
+
+const BaseItems = () =>
+  ({
+    protocol: [],
+    quick: [],
+    full: [],
+    free: [],
+    reactions: [],
+  }) satisfies TabbedSubMenuItems;
 
 /*
- * The basic scaffolding before any systems are read from the actor.
- * This method is allowed to use the actor for simple reads, e.g. overcharge cost.
+ * The basic scaffolding before any systems are read from the Mech/Pilot.
  */
-const CompconFLow = (actor: LancerActor) => {
-  let items = FlowItems()[actor.type];
-  if (actor.is_mech()) {
-    items.free.push(overcharge(actor));
-  }
+const CompconFLow = () => {
   return {
     title: "Active Mode",
     hasTabs: true,
+    hasSubTabs: true,
     tabLabels: {
-      protocol: "Protocol",
-      quick: `${ActivationTypeIcon.Quick}Quick`,
-      full: `${ActivationTypeIcon.Full}Full`,
-      free: "Free",
-      reactions: "Reactions",
+      all: CompconTabLabels.all,
     },
-    items,
-  } as const satisfies SubMenuData;
+    subTabLabels: {
+      all: CompconLabels,
+    },
+    items: {
+      all: {
+        protocol: [] as SubMenuItem[],
+        quick: [
+          CompconHeaders.combatMacros,
+          SimpleActionMacros.Skirmish,
+          actions.basic_attack,
+          SimpleActionMacros.Ram,
+          SimpleActionMacros.Grapple_Choice,
+          SimpleActionMacros.Invade_Proper,
+          SimpleActionMacros.Deploy_Item,
+          CompconHeaders.techMacros,
+          SimpleActionMacros.Lock_On,
+          SimpleActionMacros.Search,
+          SimpleActionMacros.Scan,
+          SimpleActionMacros.Bolster,
+          CompconHeaders.otherMacros,
+          SimpleActionMacros.Hide,
+          SimpleActionMacros.Eject,
+          SimpleActionMacros.Shut_Down,
+        ],
+        full: [
+          CompconHeaders.combatMacros,
+          SimpleActionMacros.Barrage,
+          SimpleActionMacros.Disengage,
+          SimpleActionMacros.Stabilize,
+          SimpleActionMacros.Dismount,
+          actions.improvised_attack,
+          CompconHeaders.otherMacros,
+          SimpleActionMacros.Boot_Up,
+        ],
+        free: [] as SubMenuItem[],
+        reactions: [SimpleActionMacros.Overwatch],
+      },
+    },
+  } as const satisfies CompconSubMenuData;
 };
+
+function initTab<K extends string>(base: CompconSubMenuData, key: K): K {
+  base.tabLabels[key] = CompconTabLabels[key] ?? "Custom";
+  base.subTabLabels[key] = CompconLabels;
+  base.items[key] = BaseItems();
+  return key;
+}
 
 type _SubMenuData = {
   theme?: string;
@@ -395,6 +425,9 @@ Hooks.once("stylish-action-hud.apiReady", (api: StylishActionHudAPI) => {
       if (item.is_weapon_mod() && hasActions) {
         return item.beginActivationFlow();
       }
+      if (item.is_npc_feature()) {
+        return item.beginSystemFlow();
+      }
       return item.sheet.render(true);
     }
 
@@ -475,37 +508,41 @@ Hooks.once("stylish-action-hud.apiReady", (api: StylishActionHudAPI) => {
     }
 
     _buildCompconFlow(actor: LancerMECH | LancerNPC | LancerPILOT) {
-      const base = CompconFLow(actor);
-      const { protocol, quick, full, free, reactions } = base.items;
-      let mechActionItems = actor.is_mech() ? getActorActionItems(actor) : [];
-      let pilotActionTimes = actor.is_mech() ? getActorActionItems(pilotForMech(actor)) : [];
-      let mechHeader = {
-        id: "none",
-        name: "Mech Systems",
-        isHeader: true,
-      };
-      let pHeader = {
-        id: "none",
-        name: "Pilot Systems",
-        isHeader: true,
-      };
-
-      function push(to: SubMenuItem[], filter: (a: ActionItem) => SubMenuItem[]) {
-        const mActions = mechActionItems.flatMap(filter);
-        const pActions = pilotActionTimes.flatMap(filter);
-        if (mActions.length > 0) {
-          to.push(mechHeader, ...mActions);
+      const base = CompconFLow();
+      function pushMainTab(cat: "mech" | "pilot" | "all" | "npc", source: ActionItem[]) {
+        const { protocol, quick, full, free, reactions } = base.items[cat];
+        function push(to: SubMenuItem[], filter: (a: ActionItem) => SubMenuItem[]) {
+          const actions = source.flatMap(filter);
+          if (actions.length > 0) {
+            to.push(...actions);
+          }
         }
-        if (pActions.length > 0) {
-          to.push(pHeader, ...pActions);
-        }
+        push(protocol, byActionType("Protocol"));
+        push(quick, byActionType("Quick", "Quick Tech"));
+        push(full, byActionType("Full", "Full Tech"));
+        push(free, byActionType("Free"));
+        push(reactions, byActionType("Reaction"));
       }
 
-      push(protocol, byActionType("Protocol"));
-      push(quick, byActionType("Quick", "Quick Tech"));
-      push(full, byActionType("Full", "Full Tech"));
-      push(free, byActionType("Free"));
-      push(reactions, byActionType("Reaction"));
+      if (actor.is_mech()) {
+        let mechActionItems = getActorActionItems(actor);
+        const k = initTab(base, "mech");
+        pushMainTab("all", mechActionItems);
+        pushMainTab(k, mechActionItems);
+        base.items.all.free.push(overcharge(actor));
+        base.items.all.reactions.push(SimpleActionMacros.Brace);
+
+        let pilotActionItmes = getActorActionItems(pilotForMech(actor));
+        initTab(base, "pilot");
+        pushMainTab("all", pilotActionItmes);
+        pushMainTab("pilot", pilotActionItmes);
+      }
+      if (actor.is_npc()) {
+        let items = getNpcActions(actor);
+        initTab(base, "npc");
+        pushMainTab("all", items);
+        pushMainTab("npc", items);
+      }
       return base;
     }
 
@@ -596,7 +633,7 @@ Hooks.once("stylish-action-hud.apiReady", (api: StylishActionHudAPI) => {
       // ToDO: We should also add the item as a header for each action/pair of actins.
       let actions: ActionItem[] = [];
       if (actor.is_npc()) {
-        actions.push(...getNpcActions());
+        actions.push(...getNpcActions(actor));
       }
       if (actor.is_mech()) {
         actions.push(...getActorActionItems(actor));

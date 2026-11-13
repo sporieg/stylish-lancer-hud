@@ -19,6 +19,8 @@ const COMMAND_DICE_EFFECT: ApplyMarkOptions = {
   flagKey: COMMAND_DICE_FLAG,
 };
 
+//const t = canvas.tokens.controlled[0];
+
 async function pickDiceTargets(reactorToken: Token, api: LancerAutomationsAPI, count: 1 | 2 = 1) {
   const marked = api.findMarkedTokens(reactorToken, COMMAND_DICE_NAME, {
     flagKey: COMMAND_DICE_FLAG,
@@ -26,7 +28,6 @@ async function pickDiceTargets(reactorToken: Token, api: LancerAutomationsAPI, c
   const target = await api.chooseToken(reactorToken, {
     count,
     disposition: "friendly",
-    // AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
     filter: (token) => !marked.some((mark) => mark.id === token.id),
     filterWarning: "Pick someone without a die.",
     title: "Give the cube",
@@ -39,6 +40,7 @@ async function pickDiceTargets(reactorToken: Token, api: LancerAutomationsAPI, c
 const applyDice: ReactionConfig<TriggerDataOnAttack> = {
   triggers: ["onAttack"],
   triggerSelf: true,
+  onlyOnSourceMatch: true,
   triggerOthers: false,
   outOfCombat: false,
   autoActivate: true,
@@ -69,9 +71,14 @@ const rifleAutomation: ReactionGroup = {
 const tacticalCoordination: ReactionGroup = {
   ...defaults,
   reactions: [
+    //On round start, we can activate the item.  Then do something?
     {
-      triggers: ["onRoundStart"],
+      triggers: ["onRoundStart", "onActivation"],
+      autoActivate: true,
+      activationType: "code",
+      onlyOnSourceMatch: true,
       evaluate() {
+        console.log("FIND ME--------");
         return true;
       },
       async activationCode(_triggerType, _triggerData, reactorToken, item, _name, api) {
