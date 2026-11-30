@@ -37,7 +37,7 @@ async function pickDiceTargets(reactorToken: Token, api: LancerAutomationsAPI, c
   await api.applyMark(reactorToken, target, COMMAND_DICE_EFFECT);
 }
 
-const applyDice: ReactionConfig<TriggerDataOnAttack> = {
+const applyDice: AutomationConfig<TriggerDataOnAttack> = {
   triggers: ["onAttack"],
   triggerSelf: true,
   onlyOnSourceMatch: true,
@@ -63,12 +63,12 @@ const applyDice: ReactionConfig<TriggerDataOnAttack> = {
   },
 };
 
-const rifleAutomation: ReactionGroup = {
+const rifleAutomation: AutomationGroup = {
   ...defaults,
   reactions: [applyDice],
 };
 
-const tacticalCoordination: ReactionGroup = {
+const tacticalCoordination: AutomationGroup = {
   ...defaults,
   reactions: [
     //On round start, we can activate the item.  Then do something?
@@ -91,4 +91,4 @@ const tacticalCoordination: ReactionGroup = {
 export default {
   [COMMAND_RIFLE_LID]: rifleAutomation,
   [TACTICAL_COORDINATION_LID]: tacticalCoordination,
-} satisfies Record<string, ReactionGroup>;
+} satisfies Record<string, AutomationGroup>;

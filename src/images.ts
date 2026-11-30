@@ -1,5 +1,4 @@
 // Map to: systems/lancer/assets/icons/white
-import { ActionData } from "foundryvtt-lancer/models/bits/action.js";
 
 const lancer_imgs_root = "systems/lancer/assets/icons/white/";
 const la_imgs_root = "modules/lancer-automations/icons/";
@@ -201,7 +200,7 @@ const la_imgs = {
   vote: `${la_imgs_root}vote.svg`,
 };
 
-export function getActivationIcon(action: ActionData) {
+export function getActivationIcon(action: LancerActionData) {
   if (/grenade/i.test(action?.name ?? "")) return "systems/lancer/assets/icons/white/grenade.svg";
   const isTech = action?.tech_attack === true;
   const activation = action?.activation || "";

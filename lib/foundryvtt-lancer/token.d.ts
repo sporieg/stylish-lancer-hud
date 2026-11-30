@@ -35,8 +35,6 @@ export declare class LancerTokenDocument extends TokenDocument {
  */
 export declare class LancerToken extends Token {
     constructor(document: LancerTokenDocument);
-    /** @override */
-    getShape(): import("pixi.js").Rectangle | import("pixi.js").Circle | import("pixi.js").Polygon;
     /**
      * Cached occupied spaces
      */

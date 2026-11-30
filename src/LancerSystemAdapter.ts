@@ -1,11 +1,3 @@
-import {
-  LancerActor,
-  LancerMECH,
-  LancerNPC,
-  LancerPILOT,
-} from "foundryvtt-lancer/actor/lancer-actor";
-import { LancerItem, LancerSKILL } from "foundryvtt-lancer/item/lancer-item";
-import type { ActionData } from "foundryvtt-lancer/models/bits/action";
 import { debug } from "./log.js";
 import {
   ActionItem,
@@ -28,7 +20,7 @@ import "./LancerTheme.js";
 import "./automations/index.js";
 import { actions, overcharge } from "./actions/system.js";
 
-const isInvade = (a: Pick<ActionData, "activation">) => a.activation === "Invade";
+const isInvade = (a: Pick<LancerActionData, "activation">) => a.activation === "Invade";
 
 // Lancer icons at: https://github.com/massif-press/compcon/blob/master/src/assets/glyphs/glyphs.css
 type SuperCategory = LayoutConfig & Omit<ActionMenuCategory, "id">;
@@ -370,7 +362,7 @@ Hooks.once("stylish-action-hud.apiReady", (api: StylishActionHudAPI) => {
         return action;
       }
       const [embeddedItemAction, path] = getItem(actor, itemId);
-      let activ: ActionData | undefined = get(embeddedItemAction, path);
+      let activ: LancerActionData | undefined = get(embeddedItemAction, path);
       if (embeddedItemAction) {
         return {
           name: activ?.name ?? embeddedItemAction.name,

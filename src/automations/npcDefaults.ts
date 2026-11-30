@@ -1,4 +1,4 @@
-const d: Pick<ReactionGroup, "category" | "itemType"> = {
+const d: Pick<AutomationGroup, "category" | "itemType"> = {
   category: "NPC (George)",
   itemType: "npc_feature",
 };

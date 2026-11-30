@@ -1,23 +1,6 @@
-import { type LancerMECH, LancerNPC, LancerPILOT } from "foundryvtt-lancer/actor/lancer-actor";
-import { ActionData } from "foundryvtt-lancer/models/bits/action";
-import {
-  LancerBOND,
-  LancerFRAME,
-  LancerItem,
-  LancerMECH_WEAPON,
-  LancerNPC_FEATURE,
-  LancerWEAPON_MOD,
-} from "foundryvtt-lancer/item/lancer-item";
 import { imgs } from "../images.js";
 import { logInvalidItem } from "../log.js";
 import { itemActionId, itemActionPath } from "./item.js";
-import type {
-  EntryType,
-  RangeType,
-  DamageType,
-  AttackType,
-  ActivationType,
-} from "foundryvtt-lancer/enums.js";
 
 export type EntryTypeValue = `${EntryType}`;
 export type ActivationTypeValue = `${ActivationType}`;
@@ -135,7 +118,7 @@ const INVERTED_ACTIVATION_TAG_MAP = Object.fromEntries(
 export type ActionItem = {
   item: LancerItem;
   actions: {
-    action: Pick<ActionData, "activation">;
+    action: Pick<LancerActionData, "activation">;
     // A path to reach back to your action on the item.
     subMenuItem: SubMenuActionItem;
   }[];
@@ -432,7 +415,7 @@ export function getActorActionItems(actor?: LancerMECH | LancerPILOT): ActionIte
         if (item.is_frame()) {
           options.push(coreSystem(item));
         }
-        const acts = la().getItemActions(item) as ActionData[];
+        const acts = la().getItemActions(item) as LancerActionData[];
         const { cost } = tagsCostAndDescription(item);
         //Try and match to a light theme image if one matches well.
         let img = ENTRY_TYPE_IMG_MAP[item.type.toUpperCase()] ?? item.img;

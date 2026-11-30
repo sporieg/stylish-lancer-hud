@@ -36,7 +36,7 @@ function endShieldVisual(token: any) {
     .play();
 }
 
-export const deathcounterAutomation: ReactionGroup = {
+export const deathcounterAutomation: AutomationGroup = {
   category: "NPC (George)",
   itemType: "npc_feature",
   reactions: [
@@ -162,7 +162,7 @@ async function grantInterdiction(bearerToken, bastionToken, enemyToken, item, la
 
 export const INTERDICTION_LID = "npc-rebake_npcf_friendly_interdiction_bastion";
 
-export const friendlyInterdictionAutomation: ReactionGroup = {
+export const friendlyInterdictionAutomation: AutomationGroup = {
   category: "NPC (George)",
   itemType: "npc_feature",
   reactions: [
@@ -234,7 +234,7 @@ export const friendlyInterdictionAutomation: ReactionGroup = {
         api,
       ) {
         const presetAllyId = triggerData.extraData?.interdictionAlly;
-        let ally = presetAllyId ? (canvas.tokens.get(presetAllyId) ?? null) : null;
+        let ally: Token = presetAllyId ? (canvas.tokens.get(presetAllyId) ?? null) : null;
         if (!presetAllyId) {
           const chosenAlly = await api.chooseToken(reactorToken, {
             count: 1,
@@ -269,7 +269,7 @@ export const friendlyInterdictionAutomation: ReactionGroup = {
   ],
 };
 
-export const fearlessDefenderAutomation: ReactionGroup = {
+export const fearlessDefenderAutomation: AutomationGroup = {
   category: "NPC (George)",
   itemType: "npc_feature",
   reactions: [
@@ -394,7 +394,7 @@ function buildSiegeGuardianAuraCallback(api: LancerAutomationsAPI) {
   };
 }
 
-/** @type {ReactionGroup} */
+/** @type {AutomationGroup} */
 export const siegeGuardianAutomation = {
   category: "NPC (George)",
   itemType: "npc_feature",
@@ -421,4 +421,4 @@ export default {
   "npc-rebake_npcf_fearless_defender_bastion": fearlessDefenderAutomation,
   "npc-rebake_npcf_deathcounter_bastion": deathcounterAutomation,
   [INTERDICTION_LID]: friendlyInterdictionAutomation,
-} satisfies Record<string, ReactionGroup>;
+} satisfies Record<string, AutomationGroup>;

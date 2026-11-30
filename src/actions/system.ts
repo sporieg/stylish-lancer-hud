@@ -1,6 +1,5 @@
 import { ActivationTypeIcon } from "./ActivationType.js";
 import { imgs } from "../images.js";
-import { LancerMECH } from "foundryvtt-lancer/actor/lancer-actor.js";
 
 type ActionMap = Record<string, SubMenuItem>;
 

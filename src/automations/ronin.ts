@@ -2,7 +2,7 @@ const RONIN_MARK_NAME = "Ronin's Mark";
 const RONIN_MARK_FLAG = "roninMarkSourceId";
 const RONIN_SWORD_LID = "npc-rebake_npcf_carbon_fiber_sword_ronin";
 
-const counterBallisticAutomation: ReactionGroup = {
+const counterBallisticAutomation: AutomationGroup = {
   category: "NPC (George)",
   itemType: "npc_feature",
   reactions: [
@@ -115,4 +115,4 @@ const counterBallisticAutomation: ReactionGroup = {
 
 export default {
   "npc-rebake_npcf_counter-ballistic_suite_ronin": counterBallisticAutomation,
-} satisfies Record<string, ReactionGroup>;
+} satisfies Record<string, AutomationGroup>;

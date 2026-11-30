@@ -1,5 +1,3 @@
-import { LancerItem, LancerNPC_CLASS } from "foundryvtt-lancer/item/lancer-item.js";
-
 const triggers = [
   "onHit",
   "onMiss",
@@ -208,7 +206,7 @@ const genericDialogue: Dialog = {
   ],
 };
 
-const npcReactioniveDialogue: ReactionConfig = {
+const npcReactioniveDialogue: AutomationConfig = {
   isGeneral: true,
   name: "npcReactioniveDialogue",
   triggers,

@@ -93,6 +93,7 @@ interface TriggerDataBase {
   triggeringToken?: Token;
   distanceToTrigger?: number | null;
   canTriggerReaction?: boolean;
+  isEnvironment?: boolean;
   /** Normalized target tokens: unwraps `targets` entries ({ target }/{ token } wrappers or raw tokens) and single `target`/`token`/`checkAgainstToken`, actor-bearing only. */
   hitTokens?: Token[];
   /** True when the reactor token is one of the event's targets (per-reactor). */
@@ -101,12 +102,14 @@ interface TriggerDataBase {
   targetEntry?: { target?: Token; token?: Token; roll?: Roll; crit?: boolean; [key: string]: any } | null;
   /** Whether the trigger's attack is ranged. Item-less basic attacks report Melee, past 1 hex from every target they count as ranged. */
   isRangedAttack(): boolean;
-  /** Launch the item's default activation flow (WeaponAttackFlow / ActivationFlow / SystemFlow depending on shape) on the current client. */
+  /** Launch the item's default activation flow (WeaponAttackFlow / ActivationFlow / SystemFlow depending on shape). Local when you own the reactor, else on its owner's client, awaited. */
   startRelatedFlow(): Promise<void>;
   /** Same as startRelatedFlow but routed to a user's client. `wait: true` awaits the remote flow. */
   startRelatedFlowToReactor(userId?: string | null, extraData?: Record<string, any> | null, options?: { wait?: boolean }): Promise<void>;
-  /** Sends a message to the reactor token's owner client. Calls onMessage on the matching reaction there. data must be JSON-serializable. If userId is omitted, falls back to the token's owner (with a warning). */
-  sendMessageToReactor(data: any, userId?: string | null): Promise<void>;
+  /** Yes/no card to the reactor's owner, then the reaction's own flow on the responder's client. Card options override the defaults (title, item, reactor as owner and origin, triggering token as related). `wait` (default true) awaits the remote flow, `background` starts it without waiting at all. */
+  askToActivate(card?: Record<string, any>, options?: { extraData?: Record<string, any>; wait?: boolean; background?: boolean }): Promise<{ confirmed: boolean; responderIds: string[] }>;
+  /** Sends a message to the reactor token's owner client. Calls onMessage on the matching reaction there. Token, TokenDocument and Actor values in data are sent by id and resolved on the receiver, the rest must be JSON-serializable. If userId is omitted, falls back to the token's owner (with a warning). `wait: true` awaits the remote handler and resolves with whatever it returned. */
+  sendMessageToReactor(data: any, userId?: string | null, options?: { wait?: boolean; waitTitle?: string | null; waitDescription?: string | null; waitItem?: Item | null; waitOriginToken?: Token | null; waitRelatedToken?: Token | null }): Promise<any>;
   /** Dumps triggerType/triggerData/reactorToken/item/activationName to the console and returns a summary. */
   debugActivation(label?: string): any;
   [key: string]: any;
@@ -223,21 +226,23 @@ interface TriggerDataOnPreMove extends TriggerDataBase {
   endPos: { x: number; y: number };
   isDrag: boolean;
   moveInfo: MoveInfo;
+  /** Waypoints of the move as dragged. Empty when the move carries none. */
+  originalPath: Array<{ x: number; y: number; elevation?: number; action?: string }>;
   cancel: () => void;
   cancelTriggeredMove: (reason?: string, allowConfirm?: boolean, userIdControl?: string | string[] | null, preConfirm?: (() => Promise<boolean>) | null, postChoice?: ((chose: boolean) => any) | null, opts?: { item?: any; originToken?: Token | null; relatedToken?: Token | null }) => Promise<void>;
   changeTriggeredMove: (position: { x: number; y: number; elevation?: number }, extraData?: object, reason?: string, allowConfirm?: boolean, userIdControl?: string | string[] | null, preConfirm?: (() => Promise<boolean>) | null, postChoice?: ((chose: boolean) => any) | null, opts?: { item?: any; originToken?: Token | null; relatedToken?: Token | null }) => Promise<void>;
 }
 
-interface TriggerDataOnInvoluntaryMove extends TriggerDataBase {
-  triggeringToken: Token;
-  token: Token;
-  distance: number;
+interface TriggerDataOnPreInvoluntaryMove extends TriggerDataOnPreMove {
+  sourceToken: Token | null;
   actionName: string;
   item: any;
-  destination: { x: number; y: number };
-  cancel: (reason?: string) => void;
-  distanceToTrigger: number | null;
-  canTriggerReaction?: boolean;
+}
+
+interface TriggerDataOnInvoluntaryMove extends TriggerDataOnMove {
+  sourceToken: Token | null;
+  actionName: string;
+  item: any;
 }
 
 interface TriggerDataOnDamage extends TriggerDataBase {
@@ -356,6 +361,18 @@ interface TriggerDataOnTechMiss extends TriggerDataBase {
   canTriggerReaction?: boolean;
 }
 
+interface TriggerDataOnInvadeHit extends TriggerDataBase {
+  triggeringToken: Token;
+  techItem: any;
+  targets: AttackHitEntry[];
+  actionName: string;
+  isInvade: boolean;
+  tags: Array<{ lid: string;[key: string]: any }>;
+  actionData: ActionData;
+  distanceToTrigger: number | null;
+  canTriggerReaction?: boolean;
+}
+
 interface TriggerDataOnInitTechAttack extends TriggerDataBase {
   triggeringToken: Token;
   techItem: any;
@@ -426,6 +443,13 @@ interface TriggerDataOnInitActivation extends TriggerDataOnActivation {
 interface TriggerDataOnEndActivation extends TriggerDataOnActivation { }
 
 interface TriggerDataOnInitEndActivation extends TriggerDataOnInitActivation { }
+
+/** Fired after the `onActivation` sweep. `results` holds what each awaited reaction returned, keyed by reaction name. */
+interface TriggerDataOnPostActivation extends TriggerDataOnActivation {
+  results: Record<string, any>;
+}
+
+interface TriggerDataOnPostEndActivation extends TriggerDataOnPostActivation { }
 
 interface TriggerDataOnStatusApplied extends TriggerDataBase {
   triggeringToken: Token;
@@ -504,7 +528,7 @@ interface TriggerDataonHpGain extends TriggerDataBase {
   canTriggerReaction?: boolean;
 }
 
-interface TriggerDataOnDestroyed extends TriggerDataBase { triggeringToken: Token; distanceToTrigger: number | null; canTriggerReaction?: boolean; }
+interface TriggerDataOnDestroyed extends TriggerDataBase { triggeringToken: Token; distanceToTrigger: number | null; canTriggerReaction?: boolean; cause?: "reactor" | null; }
 interface TriggerDataOnStructure extends TriggerDataBase { triggeringToken: Token; remainingStructure: number; rollResult: number; rollDice: number[]; cancelStructureOutcome: CancelFunction; modifyRoll: (newTotal: number) => void; flowState: any; canTriggerReaction?: boolean; }
 
 /** Fired after a roll resolves, before the card prints. `reroll()` re-runs the Lancer roll step, `changeRoll(newTotal)` sets the total. Both cascade, re-firing onRoll so later reactions see the new result. */
@@ -560,10 +584,14 @@ interface TriggerDataOnTurnStart extends TriggerDataBase { triggeringToken: Toke
 interface TriggerDataOnTurnEnd extends TriggerDataBase { triggeringToken: Token; distanceToTrigger: number | null; canTriggerReaction?: boolean; }
 interface TriggerDataOnEnterCombat extends TriggerDataBase { triggeringToken: Token; distanceToTrigger: number | null; canTriggerReaction?: boolean; }
 interface TriggerDataOnExitCombat extends TriggerDataBase { triggeringToken: Token; distanceToTrigger: number | null; canTriggerReaction?: boolean; }
+interface TriggerDataOnFullRepair extends TriggerDataBase { triggeringToken: Token; distanceToTrigger: number | null; canTriggerReaction?: boolean; }
+interface TriggerDataOnCombatStart extends TriggerDataBase { combat: Combat; canTriggerReaction?: boolean; }
+interface TriggerDataOnCombatEnd extends TriggerDataBase { combat: Combat; canTriggerReaction?: boolean; }
 
 type TriggerData =
   | TriggerDataOnMove
   | TriggerDataOnPreMove
+  | TriggerDataOnPreInvoluntaryMove
   | TriggerDataOnInvoluntaryMove
   | TriggerDataOnDamage
   | TriggerDataOnAttack
@@ -573,11 +601,13 @@ type TriggerData =
   | TriggerDataOnTechAttack
   | TriggerDataOnTechHit
   | TriggerDataOnTechMiss
+  | TriggerDataOnInvadeHit
   | TriggerDataOnInitTechAttack
   | TriggerDataOnCheck
   | TriggerDataOnInitCheck
   | TriggerDataOnActivation
   | TriggerDataOnInitActivation
+  | TriggerDataOnPostActivation
   | TriggerDataOnStatusApplied
   | TriggerDataOnStatusRemoved
   | TriggerDataOnPreStatusApplied
@@ -594,19 +624,23 @@ type TriggerData =
   | TriggerDataOnTurnStart
   | TriggerDataOnTurnEnd
   | TriggerDataOnEnterCombat
-  | TriggerDataOnExitCombat;
+  | TriggerDataOnExitCombat
+  | TriggerDataOnFullRepair
+  | TriggerDataOnCombatStart
+  | TriggerDataOnCombatEnd;
 
 type TriggerType =
   | "onMove" | "onPreMove"
-  | "onInvoluntaryMove"
+  | "onPreInvoluntaryMove" | "onInvoluntaryMove"
   | "onPreDamage"
   | "onDamage"
   | "onHit" | "onMiss"
   | "onAttack"
-  | "onTechAttack" | "onTechHit" | "onTechMiss"
+  | "onTechAttack" | "onTechHit" | "onTechMiss" | "onInvadeHit"
   | "onCheck"
   | "onActivation" | "onInitActivation"
   | "onEndActivation" | "onInitEndActivation"
+  | "onPostActivation" | "onPostEndActivation"
   | "onInitAttack" | "onInitTechAttack"
   | "onInitCheck"
   | "onStatusApplied" | "onStatusRemoved"
@@ -618,8 +652,10 @@ type TriggerType =
   | "onPreHpChange" | "onHpLoss" | "onHpGain"
   | "onDeploy"
   | "onTurnStart" | "onTurnEnd"
-  | "onRoundStart"
+  | "onRoundStart" | "onRoundEnd"
+  | "onCombatStart" | "onCombatEnd"
   | "onEnterCombat" | "onExitCombat"
+  | "onFullRepair"
   | "onUpdate";
 
 /** Any non built-in name fired through `dispatchCustomTrigger`. */
@@ -649,13 +685,16 @@ interface ConsumptionConfig {
 interface LancerAutomationsAPI {
   // OverwatchAPI
 
-  // ReactionsAPI
+  // AutomationsAPI
   executeSimpleActivation(actor: any, options: object, extraData?: object): Promise<{ completed: boolean; flow: any }>;  // scripts/tools/misc-tools.js
   playMineDetonationFX(mineToken: Token): Promise<void>;  // scripts/fx/actionFX.js
   /** Register item-based reactions keyed by item LID */
-  registerDefaultItemReactions(reactions: Record<string, ReactionGroup>): void;  // scripts/activations/reactions-registry.js
+  registerDefaultItemAutomations(reactions: Record<string, AutomationGroup>): void;  // scripts/activations/automation-registry.js
   /** Register general (non-item) reactions by name */
-  registerDefaultGeneralReactions(reactions: Record<string, ReactionConfig | ReactionGroup>): void;  // scripts/activations/reactions-registry.js
+  registerDefaultGeneralAutomations(reactions: Record<string, AutomationConfig | AutomationGroup>): void;  // scripts/activations/automation-registry.js
+  registerDefaultItemReactions(reactions: Record<string, AutomationGroup>): void;  // LEGACY NAME of registerDefaultItemAutomations
+  registerDefaultGeneralReactions(reactions: Record<string, AutomationConfig | AutomationGroup>): void;  // LEGACY NAME of registerDefaultGeneralAutomations
+  checkOnInitReactions(token: any, filterItem?: any): Promise<void>;  // LEGACY NAME of checkOnInitAutomations
   /** Register a named utility function retrievable across activation scripts */
   registerUserHelper(name: string, fn: Function): void;  // scripts/main.js
   /** Retrieve a registered user helper by name */
@@ -704,7 +743,7 @@ interface LancerAutomationsAPI {
   checkEffectImmunities: typeof import("../bonuses/genericBonuses.js").checkEffectImmunities;
   /** @deprecated Use applyEffectsToTokens */
   setEffect: typeof import("../bonuses/flagged-effects.js").setEffect;
-  processEffectConsumption(triggerType: TriggerType, triggerData: TriggerData): Promise<void>;  // scripts/activations/reactions-engine.js
+  processEffectConsumption(triggerType: TriggerType, triggerData: TriggerData): Promise<void>;  // scripts/activations/automation-engine.js
   executeEffectManager: typeof import("../bonuses/effectManager.js").executeEffectManager;
 
   // BonusesAPI
@@ -732,15 +771,17 @@ interface LancerAutomationsAPI {
     damage?: Array<{ type: string; val: any }>;
     [key: string]: any;
   }, options?: {
-    duration?: "indefinite" | "end" | "start";
+    duration?: "indefinite" | "end" | "start" | "anyTurnEnd" | "anyTurnStart" | "roundEnd" | "roundStart" | "encounter" | "permanent" | "constant";
     durationTurns?: number;
+    durationRounds?: number;
     origin?: string | Token;
     icon?: string;
     consumption?: ConsumptionConfig;
   }): Promise<string>;
   removeGlobalBonus: typeof import("../bonuses/genericBonuses.js").removeGlobalBonus;
   consumeBonusUse(actor: any, bonus: any, opts?: { removeWhenNoUses?: boolean }): Promise<string | false>;  // scripts/bonuses/genericBonuses.js
-  consumeImmunityUse(actor: any, subtype: string, state?: any, options?: { damageTypes?: string[] | null }): Promise<boolean>;  // scripts/bonuses/genericBonuses.js
+  consumeImmunityUse(actor: any, subtype: string, state?: any, options?: { damageTypes?: string[] | null; bonuses?: object[] | null; aoe?: boolean }): Promise<boolean>;  // scripts/bonuses/genericBonuses.js
+  consumeMovementUse(actor: any, subtype: string, state?: any, options?: { bonuses?: object[] | null }): Promise<boolean>;  // scripts/bonuses/genericBonuses.js
   supportsConsumeOnUsage: typeof import("../bonuses/genericBonuses.js").supportsConsumeOnUsage;
   getGlobalBonuses: typeof import("../bonuses/genericBonuses.js").getGlobalBonuses;
   addConstantBonus: typeof import("../bonuses/genericBonuses.js").addConstantBonus;
@@ -748,7 +789,8 @@ interface LancerAutomationsAPI {
   getConstantBonuses: typeof import("../bonuses/genericBonuses.js").getConstantBonuses;
   removeConstantBonus: typeof import("../bonuses/genericBonuses.js").removeConstantBonus;
   getImmunityBonuses: typeof import("../bonuses/genericBonuses.js").getImmunityBonuses;
-  applyDamageImmunities(actor: any, damages: Array<{ type: string; val: any }>): Array<{ type: string; val: any }>;  // scripts/bonuses/genericBonuses.js
+  getMovementBonuses: typeof import("../bonuses/genericBonuses.js").getMovementBonuses;
+  applyDamageImmunities(actor: any, damages: Array<{ type: string; val: any }>, state?: any, bonuses?: object[] | null, aoe?: boolean): Array<{ type: string; val: any }>;  // scripts/bonuses/genericBonuses.js
   hasCritImmunity: typeof import("../bonuses/genericBonuses.js").hasCritImmunity;
   hasHitImmunity: typeof import("../bonuses/genericBonuses.js").hasHitImmunity;
   hasMissImmunity: typeof import("../bonuses/genericBonuses.js").hasMissImmunity;
@@ -763,6 +805,19 @@ interface LancerAutomationsAPI {
     soft?: boolean;
     includeHidden?: boolean;
     includeSelf?: boolean;
+    selection?: Token[] | null;
+    preSelected?: Token[];
+    allowEmptyConfirm?: boolean;
+    autoConfirm?: boolean;
+    pattern?: "token" | "blast" | "burst" | "cone" | "line";
+    areaRange?: number | null;
+    areaCount?: number;
+    size?: number;
+    elevationAware?: boolean | null;
+    autoElevation?: boolean | null;
+    propagation?: boolean | null;
+    los?: boolean | null;
+    urgent?: boolean;
     title?: string;
     description?: string;
     icon?: string;
@@ -792,6 +847,8 @@ interface LancerAutomationsAPI {
     attachToToken?: TokenDocument | string;
     rangeOrigin?: { x: number; y: number } | null;
     expires?: { on: "ownerTurnStart" | "ownerTurnEnd"; originToken?: Token | string; turns?: number };
+    key?: string;
+    replace?: boolean;
     /** Extra templatemacro graphics flags (fill/line/texture), merged onto the template */
     tmacGraphics?: Record<string, any>;
     /** Template Macro library preset, by name or id */
@@ -808,12 +865,13 @@ interface LancerAutomationsAPI {
     title?: string;
     noCard?: boolean;
   }): Promise<any>;
-  knockBackToken(tokens: Token | Token[], distance: number, options?: { title?: string; description?: string; icon?: string; headerClass?: string; triggeringToken?: Token; actionName?: string; item?: any }): Promise<any>;  // scripts/interactive/tools/moveTokenRuler.js
+  moveTokenRuler(tokenOrTokens: Token | Token[], options?: { range?: number; free?: boolean; action?: string; title?: string; description?: string; icon?: string; headerClass?: string; cost?: number; urgent?: boolean; planOnly?: boolean; awayFrom?: Token | TokenDocument | { x: number; y: number }; presets?: Record<string, { x: number; y: number }>; stayAdjacentTo?: Token }): Promise<any>;  // scripts/interactive/tools/moveTokenRuler.js
+  knockBackToken(tokens: Token | Token[], distance: number, options?: { title?: string; description?: string; icon?: string; headerClass?: string; triggeringToken?: Token; actionName?: string; item?: any; awayFrom?: Token | TokenDocument | { x: number; y: number }; presets?: Record<string, { x: number; y: number }>; stayAdjacentTo?: Token }): Promise<any>;  // scripts/interactive/tools/moveTokenRuler.js
   applyKnockbackMoves(moveList: Array<{ tokenId: string; updateData: { x: number; y: number } }>, triggeringToken: Token | null, distance: number, actionName?: string, item?: any, options?: { asVoluntary?: boolean }): Promise<void>;  // scripts/interactive/canvas-helpers.js
   startChoiceCard: typeof import("../interactive/network.js").startChoiceCard;
-  confirmCard(options?: { title?: string; description?: string; icon?: string; confirmText?: string; confirmIcon?: string; userIdControl?: string | string[] | null; item?: Item; relatedToken?: Token | null; originToken?: Token | null }): Promise<boolean>;  // scripts/interactive/network.js
+  confirmCard(options?: { title?: string; description?: string; icon?: string; confirmText?: string; confirmIcon?: string; owner?: Token; userIdControl?: string | string[] | null; item?: Item; relatedToken?: Token | null; originToken?: Token | null }): Promise<boolean>;  // scripts/interactive/network.js
   askCard(options?: { title?: string; description?: string; icon?: string; yesText?: string; yesIcon?: string; noText?: string; noIcon?: string; owner?: Token; userIdControl?: string | string[] | null; item?: Item; relatedToken?: Token | null; originToken?: Token | null }): Promise<{ confirmed: boolean; responderIds: string[] }>;  // scripts/interactive/network.js
-  pickCard(entries: any[], options?: { label?: string | ((entry: any) => string); entryIcon?: string | ((entry: any) => string); title?: string; description?: string; icon?: string; userIdControl?: string | string[] | null; item?: Item; relatedToken?: Token | null; originToken?: Token | null }): Promise<any | null>;  // scripts/interactive/network.js
+  pickCard(entries: any[], options?: { label?: string | ((entry: any) => string); entryIcon?: string | ((entry: any) => string); title?: string; description?: string; icon?: string; owner?: Token; userIdControl?: string | string[] | null; item?: Item; relatedToken?: Token | null; originToken?: Token | null }): Promise<any | null>;  // scripts/interactive/network.js
   openChoiceMenu: typeof import("../interactive/combat.js").openChoiceMenu;
   pickItem(items: any[], options?: {  // scripts/interactive/deployables.js
     title?: string;
@@ -845,6 +903,7 @@ interface LancerAutomationsAPI {
   isFriendly: typeof import("../combat/overwatch.js").isFriendly;
   getTokenCells: typeof import("../combat/terrain-utils.js").getTokenCells;
   getMaxGroundHeightUnderToken: typeof import("../combat/terrain-utils.js").getMaxGroundHeightUnderToken;
+  getRestingElevationUnderToken: typeof import("../combat/terrain-utils.js").getRestingElevationUnderToken;
   drawThreatDebug: typeof import("../combat/overwatch.js").drawThreatDebug;
   drawDistanceDebug(): void;  // scripts/combat/overwatch.js
   drawRangeHighlight(token: Token, range: number, color?: number, alpha?: number): any;  // scripts/interactive/canvas-helpers.js
@@ -922,6 +981,8 @@ interface LancerAutomationsAPI {
   openDeployableMenu: typeof import("../interactive/deployables.js").openDeployableMenu;
   recallDeployable: typeof import("../interactive/deployables.js").recallDeployable;
   pickupWeaponToken: typeof import("../interactive/deployables.js").pickupWeaponToken;
+  pickUpThrownWeapon: typeof import("../interactive/deployables.js").pickUpThrownWeapon;
+  removeDeployableToken: typeof import("../interactive/deployables.js").removeDeployableToken;
   openThrowMenu: typeof import("../interactive/combat.js").openThrowMenu;
   beginWeaponThrowFlow(weapon: any, options?: object, extraData?: object): Promise<{ completed: boolean; flow?: any }>;  // scripts/tools/misc-tools.js
   openItemBrowser: typeof import("../bonuses/effectManager.js").openItemBrowser;
@@ -941,8 +1002,8 @@ interface LancerAutomationsAPI {
   executeDowntime(): Promise<void>;  // scripts/tools/downtime.js
 
   // Main helpers
-  handleTrigger(triggerType: TriggerType | CustomTriggerType, data: object): Promise<void>;  // scripts/activations/reactions-engine.js
-  dispatchCustomTrigger(name: string, data?: object): Promise<void>;  // scripts/activations/reactions-engine.js
+  handleTrigger(triggerType: TriggerType | CustomTriggerType, data: object): Promise<void>;  // scripts/activations/automation-engine.js
+  dispatchCustomTrigger(name: string, data?: object): Promise<void>;  // scripts/activations/automation-engine.js
   getMovementHistory(token: Token | string): MovementHistoryResult | { exists: false };  // scripts/movement/move-tracking.js
   getCumulativeMoveData(tokenOrId: Token | string): MoveSummary;  // scripts/movement/move-tracking.js
   getIntentionalMoveData(tokenOrId: Token | string): MoveSummary;  // scripts/movement/move-tracking.js
@@ -1065,7 +1126,7 @@ interface LancerAutomationsAPI {
 
   // Action / flow execution
   executeBarrage: typeof import("../tools/misc-tools.js").executeBarrage;
-  executeInvade(actorOrToken: any, bypassChoice?: any): Promise<void>;  // scripts/interactive/combat.js (+1)
+  executeInvade(actorOrToken: any, bypassChoice?: any): Promise<void>;  // scripts/tools/misc-tools.js
   executeItemActivation(item: any, options?: { path?: string; flowName?: string }, extraData?: object): Promise<{ completed: boolean; flow?: any }>;  // scripts/tools/misc-tools.js
   executeReactorExplosion: typeof import("../tools/misc-tools.js").executeReactorExplosion;
   executeReactorMeltdown: typeof import("../tools/misc-tools.js").executeReactorMeltdown;
@@ -1075,7 +1136,7 @@ interface LancerAutomationsAPI {
   executeTeleport: typeof import("../tools/movement-tools.js").executeTeleport;
   executeContestedCheck(input1: any, stat1: string, input2: any, stat2: string, options?: { title?: string; sendToOwner?: boolean }): Promise<{ winner: any; loser: any;[key: string]: any }>;  // scripts/tools/misc-tools.js
   executeForceCheck(skill: string, targets?: Token[] | null, options?: { saveVs?: any; sendToOwner?: boolean; title?: string }): Promise<{ completed: boolean; results: any[] }>;  // scripts/tools/misc-tools.js
-  openForceCheckCard(preset?: { tokenA?: Token | null; skill?: string | null; range?: number | Array<{ type: string; val: number }> | null; saveVs?: any; targets?: Token[] | null; sendToOwner?: boolean }): Promise<any>;  // scripts/interactive/tools/forceCheck.js
+  openForceCheckCard(preset?: { tokenA?: Token | null; skill?: string | null; range?: number | Array<{ type: string; val: number }> | null; saveVs?: any; targets?: Token[] | null; sendToOwner?: boolean; filter?: ((token: Token) => boolean) | null }): Promise<{ completed: boolean; results: any[]; targets: Token[] } | null>;  // scripts/interactive/tools/forceCheck.js
   executeGenericBonusMenu: typeof import("../bonuses/genericBonuses.js").executeGenericBonusMenu;
   executeDowntime(): Promise<void>;  // scripts/tools/downtime.js
 
@@ -1112,9 +1173,13 @@ interface LancerAutomationsAPI {
 
 
 
-// ReactionConfig
+// AutomationConfig
 
-type ReactionCallback<T extends TriggerDataBase = TriggerData> = (
+/**
+ * LEGACY NAMES in these shapes: `reactorToken`, `reactions`, `reactionPath`. They mean "automation",
+ * not the Lancer Reaction action. See the note on AutomationManager (automation-manager.js).
+ */
+type AutomationCallback<T extends TriggerDataBase = TriggerData> = (
   triggerType: TriggerType | CustomTriggerType,
   triggerData: T,
   reactorToken: Token,
@@ -1123,7 +1188,7 @@ type ReactionCallback<T extends TriggerDataBase = TriggerData> = (
   api: LancerAutomationsAPI
 ) => any;
 
-interface ReactionConfig<T extends TriggerDataBase = TriggerData> {
+interface AutomationConfig<T extends TriggerDataBase = TriggerData>  {
   category?: string;
   itemType?: string;
   triggers: (TriggerType | CustomTriggerType)[];
@@ -1131,6 +1196,7 @@ interface ReactionConfig<T extends TriggerDataBase = TriggerData> {
   triggerOther?: boolean;
   /** Fires when the reactor is one of the event's targets, even with triggerOther off. Target-capable triggers only. */
   triggerTarget?: boolean;
+  triggerEnvironment?: boolean;
   outOfCombat?: boolean;
   isReaction?: boolean;
   checkReaction?: boolean;
@@ -1149,20 +1215,20 @@ interface ReactionConfig<T extends TriggerDataBase = TriggerData> {
   reactionPath?: string;
   dispositionFilter?: string[];
   onInit?: ((token: Token, item: any, api: LancerAutomationsAPI) => Promise<void>) | string;
-  onMessage?: ((triggerType: TriggerType, data: any, reactorToken: Token, item: any, activationName: string, api: LancerAutomationsAPI) => Promise<void>) | string;
-  evaluate?: ReactionCallback<T> | string;
-  activationCode?: ReactionCallback<T> | string;
+  onMessage?: ((triggerType: TriggerType, data: any, reactorToken: Token, item: any, activationName: string, api: LancerAutomationsAPI) => Promise<any>) | string;
+  evaluate?: AutomationCallback<T> | string;
+  activationCode?: AutomationCallback<T> | string;
   triggerDescription?: string;
   effectDescription?: string;
   comments?: string;
   [key: string]: any;
 }
 
-interface ReactionGroup  {
+interface AutomationGroup {
   category?: string;
   itemType?: string;
   enabled?: boolean;
-  reactions: ReactionConfig<any>[];
+  reactions: AutomationConfig<any>[];
   [key: string]: any;
 }
 
@@ -1175,9 +1241,11 @@ interface Module {
 // Effect Flags
 
 interface DurationEntry {
-  label: string;
-  turns: number;
-  originID: string;
+  label: "start" | "end" | "anyTurnStart" | "anyTurnEnd" | "roundStart" | "roundEnd" | "encounter" | "indefinite" | "permanent";
+  turns?: number | null;
+  round?: number | null;
+  combatId?: string;
+  originID: string | null;
   stack: number;
 }
 
@@ -1193,5 +1261,6 @@ interface LancerEffectFlags {
   suppressSourceId?: string;
   RemoteMachineGunID?: string;
   markerRifleSource?: string;
+  grantActions?: GrantedAction[];
   [key: string]: any;
 }

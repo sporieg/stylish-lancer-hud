@@ -1,8 +1,4 @@
-import { LancerActor, LancerMECH, LancerPILOT } from "foundryvtt-lancer/actor/lancer-actor.js";
-import type { ActionData } from "foundryvtt-lancer/models/bits/action";
-import { LancerCombatant } from "foundryvtt-lancer/combat/lancer-combat.js";
-
-export const isInvade = (a: Pick<ActionData, "activation">) => a.activation === "Invade";
+export const isInvade = (a: Pick<LancerActionData, "activation">) => a.activation === "Invade";
 
 export function pilotForMech(actor: LancerMECH): LancerPILOT | undefined {
   const pilot = actor.system?.pilot;

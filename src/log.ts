@@ -1,5 +1,3 @@
-import { LancerActor } from "foundryvtt-lancer/actor/lancer-actor";
-
 const PREFIX = "SUH-LANCER |";
 
 // oxlint-disable-next-line no-unused-vars

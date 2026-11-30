@@ -8,6 +8,10 @@
   "categories": {
     "correctness": "error"
   },
+  "ignorePatterns": [
+    "/lib/**",
+    "/node_modules/**"
+  ],
   "rules": {},
   "env": {
     "builtin": true
