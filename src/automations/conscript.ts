@@ -16,14 +16,13 @@ function adjacentAllyHit(
 
 const onHit: AutomationConfig<TriggerDataOnHit> = {
   triggers: ["onHit"],
-  actionType: "Reaction",
-  frequency: "1/Round",
   triggerSelf: false,
   triggerOther: true,
   outOfCombat: false,
   autoActivate: true,
   awaitActivationCompletion: true,
-  checkReaction: true,
+  dispositionFilter: ["hostile"],
+  checkReaction: false,
   activationType: "code",
   activationMode: "instead",
   evaluate(_triggerType, triggerData, reactorToken, _item, _activationName, api) {
@@ -47,13 +46,26 @@ const onHit: AutomationConfig<TriggerDataOnHit> = {
       noText: "Let the ally take the hit",
     });
     if (!ask.confirmed) return;
+    // As the triggering player, untarget hit.target and target reactorToken instead.
     hit.target = reactorToken;
   },
 };
 
 const bulletCatcherAutomation: AutomationGroup = {
   ...defaults,
-  reactions: [onHit],
+  reactions: [
+    {
+      triggers: [],
+      triggerSelf: false,
+      triggerOther: false,
+      autoActivate: false,
+      activationType: "none",
+      onInit: async function (token, item, api) {
+        await api.addItemFlags(item, { hudRange: 1 });
+      },
+    },
+    onHit,
+  ],
 };
 
 export default {
