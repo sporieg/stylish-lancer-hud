@@ -1,18 +1,3 @@
-type AutomationBonus = Parameters<LancerAutomationsAPI["addGlobalBonus"]>[1];
-
-const ONE_TURN_BONUS_OPTIONS = (
-  token: Token,
-): NonNullable<Parameters<LancerAutomationsAPI["addGlobalBonus"]>[2]> => ({
-  duration: "indefinite" as const,
-  durationTurns: 1,
-  origin: token.id,
-  consumption: {
-    trigger: ["onMiss", "onPreDamage", "onTurnEnd"] as TriggerType[],
-    originId: token.id,
-    role: "source",
-  },
-});
-
 const automationReactionOptions = {
   actionType: "Automation",
   activationMode: "instead" as const,
@@ -30,6 +15,23 @@ const automationReactionOptions = {
   triggerSelf: true,
   triggerTarget: false,
 };
+
+/*
+type AutomationBonus = Parameters<LancerAutomationsAPI["addGlobalBonus"]>[1];
+
+const ONE_TURN_BONUS_OPTIONS = (
+  token: Token,
+): NonNullable<Parameters<LancerAutomationsAPI["addGlobalBonus"]>[2]> => ({
+  duration: "indefinite" as const,
+  durationTurns: 1,
+  origin: token.id,
+  consumption: {
+    trigger: ["onMiss", "onPreDamage", "onTurnEnd"] as TriggerType[],
+    originId: token.id,
+    role: "source",
+  },
+});
+
 
 const aggressiveHeatBleed: AutomationConfig = {
   ...automationReactionOptions,
@@ -124,7 +126,7 @@ const fusionHemorrhage: AutomationConfig = {
       ONE_TURN_BONUS_OPTIONS(reactorToken),
     );
   },
-};
+}; */
 
 const fuelRodGun: AutomationConfig = {
   ...automationReactionOptions,
@@ -148,10 +150,6 @@ const fuelRodGun: AutomationConfig = {
 };
 
 export default {
-  t_nuclear_cavalier: {
-    itemType: "any",
-    reactions: [aggressiveHeatBleed, fusionHemorrhage],
-  },
   mw_fuel_rod_gun: {
     itemType: "any",
     reactions: [fuelRodGun],

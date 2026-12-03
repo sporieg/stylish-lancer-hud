@@ -1,10 +1,11 @@
+import defaults from "./npcDefaults.js";
+
 const RONIN_MARK_NAME = "Ronin's Mark";
 const RONIN_MARK_FLAG = "roninMarkSourceId";
 const RONIN_SWORD_LID = "npc-rebake_npcf_carbon_fiber_sword_ronin";
 
 const counterBallisticAutomation: AutomationGroup = {
-  category: "NPC (George)",
-  itemType: "npc_feature",
+  ...defaults,
   reactions: [
     {
       triggers: ["onAttack"],

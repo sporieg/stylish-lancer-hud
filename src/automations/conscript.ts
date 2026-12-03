@@ -1,3 +1,5 @@
+import defaults from "./npcDefaults.js";
+
 function adjacentAllyHit(
   triggerData: TriggerDataOnHit,
   reactorToken: Token,
@@ -50,8 +52,7 @@ const onHit: AutomationConfig<TriggerDataOnHit> = {
 };
 
 const bulletCatcherAutomation: AutomationGroup = {
-  category: "NPC (George)",
-  itemType: "npc_feature",
+  ...defaults,
   reactions: [onHit],
 };
 

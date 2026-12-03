@@ -1,4 +1,5 @@
 import { whiteIcon } from "./utils.js";
+import defaults from "./npcDefaults.js";
 
 const INTERDICTION_NAME = "Friendly Interdiction";
 const INTERDICTION_FLAG = "interdictionSourceId";
@@ -37,8 +38,7 @@ function endShieldVisual(token: any) {
 }
 
 export const deathcounterAutomation: AutomationGroup = {
-  category: "NPC (George)",
-  itemType: "npc_feature",
+  ...defaults,
   reactions: [
     {
       triggers: [],
@@ -163,8 +163,7 @@ async function grantInterdiction(bearerToken, bastionToken, enemyToken, item, la
 export const INTERDICTION_LID = "npc-rebake_npcf_friendly_interdiction_bastion";
 
 export const friendlyInterdictionAutomation: AutomationGroup = {
-  category: "NPC (George)",
-  itemType: "npc_feature",
+  ...defaults,
   reactions: [
     {
       triggers: [],
@@ -270,8 +269,7 @@ export const friendlyInterdictionAutomation: AutomationGroup = {
 };
 
 export const fearlessDefenderAutomation: AutomationGroup = {
-  category: "NPC (George)",
-  itemType: "npc_feature",
+  ...defaults,
   reactions: [
     {
       triggers: ["onDamage"],
@@ -396,8 +394,7 @@ function buildSiegeGuardianAuraCallback(api: LancerAutomationsAPI) {
 
 /** @type {AutomationGroup} */
 export const siegeGuardianAutomation = {
-  category: "NPC (George)",
-  itemType: "npc_feature",
+  ...defaults,
   reactions: [
     {
       triggers: [],

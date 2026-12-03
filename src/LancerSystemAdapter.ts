@@ -143,8 +143,8 @@ interface CompconSubMenuData extends Record<string, unknown> {
 
 const CompconLabels = {
   protocol: `${ActivationTypeIcon.Protocol}Prtcl`,
-  quick: `${ActivationTypeIcon.Quick}\nQuick`,
-  full: `${ActivationTypeIcon.Full}Full`,
+  quick: `${ActivationTypeIcon.Quick}Qck`,
+  full: `${ActivationTypeIcon.Full}Fll`,
   free: `${ActivationTypeIcon.Free}Free`,
   reactions: `${ActivationTypeIcon.Reaction}Rct`,
 };

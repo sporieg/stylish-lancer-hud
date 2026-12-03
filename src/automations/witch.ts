@@ -1,5 +1,7 @@
+import defaults from "./npcDefaults.js";
+
 const blindAutomation: AutomationGroup = {
-  itemType: "npc_feature",
+  ...defaults,
   reactions: [
     {
       triggers: ["onTechHit"],
@@ -71,7 +73,7 @@ const blindAutomation: AutomationGroup = {
 };
 
 const blurAutomation: AutomationGroup = {
-  itemType: "npc_feature",
+  ...defaults,
   reactions: [
     {
       triggers: ["onAttack", "onTechAttack"],
@@ -115,7 +117,7 @@ const blurAutomation: AutomationGroup = {
 };
 
 const chainAutomation: AutomationGroup = {
-  itemType: "npc_feature",
+  ...defaults,
   reactions: [
     {
       triggers: [
@@ -337,7 +339,7 @@ const chainAutomation: AutomationGroup = {
 };
 
 const darkCloudAutomation: AutomationGroup = {
-  itemType: "npc_feature",
+  ...defaults,
   reactions: [
     {
       triggers: ["onPreDamage"],
@@ -402,7 +404,7 @@ const darkCloudAutomation: AutomationGroup = {
 };
 
 const immolateAutomation: AutomationGroup = {
-  itemType: "npc_feature",
+  ...defaults,
   reactions: [
     {
       triggers: ["onTechHit", "onTechMiss"],
