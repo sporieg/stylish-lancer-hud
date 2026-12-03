@@ -59,7 +59,7 @@ const blindAutomation: AutomationGroup = {
             await api.applyEffectsToTokens(
               {
                 tokens: [target],
-                effectNames: ["blinded"],
+                effectNames: ["blind"],
                 note: "Can draw line of sight only to adjacent spaces.",
                 duration: api.untilEndOfTurn(target, 1),
               },
@@ -72,48 +72,52 @@ const blindAutomation: AutomationGroup = {
   ],
 };
 
+const blurReact: AutomationConfig<TriggerDataOnInitAttack | TriggerDataOnInitTechAttack> = {
+  triggers: ["onInitAttack", "onInitTechAttack", "onTechAttack", "onAttack"],
+  isReaction: false,
+  actionType: "Automation",
+  frequency: "Unlimited",
+  autoActivate: true,
+  awaitActivationCompletion: true,
+  onlyOnSourceMatch: false,
+  sceneReactor: "off",
+  activationType: "code",
+  activationMode: "instead",
+  triggerSelf: false,
+  triggerOther: false,
+  triggerTarget: true,
+  triggerEnvironment: false,
+  outOfCombat: true,
+  evaluate(_triggerType, triggerData, reactorToken, _item, _activationName, api) {
+    const attacker = triggerData.triggeringToken;
+    const attackerDanger =
+      !!attacker?.actor && attacker.id !== reactorToken.id && api.hasStatus(attacker, "dangerzone");
+    const isTargetted =
+      triggerData.isTarget ??
+      [...(triggerData.hitTokens ?? []), ...(triggerData.targets ?? [])].some(
+        (target) => target.id === reactorToken.id,
+      );
+    return attackerDanger && isTargetted;
+  },
+  async activationCode(triggerType, triggerData, reactorToken, item, _activationName, api) {
+    if (triggerType === "onTechAttack" || triggerType === "onAttack") {
+      item.beginSystemFlow();
+    } else {
+      await api.injectBonusToFlowState(triggerData.flowState, {
+        id: "rebaked-witch-blur-" + item.id,
+        name: "Blur — Invisible against Danger Zone attacker",
+        type: "target_modifier",
+        subtype: "invisible",
+        applyTo: [reactorToken.id],
+        rollTypes: ["attack", "tech_attack"],
+      });
+    }
+  },
+};
+
 const blurAutomation: AutomationGroup = {
   ...defaults,
-  reactions: [
-    {
-      triggers: ["onAttack", "onTechAttack"],
-      isReaction: false,
-      actionType: "Automation",
-      frequency: "Unlimited",
-      autoActivate: true,
-      awaitActivationCompletion: true,
-      onlyOnSourceMatch: false,
-      sceneReactor: "off",
-      activationType: "code",
-      activationMode: "instead",
-      triggerSelf: false,
-      triggerOther: false,
-      triggerTarget: true,
-      triggerEnvironment: false,
-      outOfCombat: true,
-      evaluate(_triggerType, triggerData, reactorToken, _item, _activationName, api) {
-        const attacker = triggerData.triggeringToken;
-        return (
-          !!attacker?.actor &&
-          attacker.id !== reactorToken.id &&
-          api.hasStatus(attacker, "dangerzone") &&
-          (triggerData.targets ?? []).some(
-            (target) => (target?.target ?? target)?.id === reactorToken.id,
-          )
-        );
-      },
-      async activationCode(_triggerType, triggerData, reactorToken, item, _activationName, api) {
-        await api.injectBonusToFlowState(triggerData.flowState, {
-          id: "rebaked-witch-blur-" + item.id,
-          name: "Blur — Invisible against Danger Zone attacker",
-          type: "target_modifier",
-          subtype: "invisible",
-          applyTo: [reactorToken.id],
-          rollTypes: ["attack", "tech_attack"],
-        });
-      },
-    },
-  ],
+  reactions: [blurReact],
 };
 
 const chainAutomation: AutomationGroup = {

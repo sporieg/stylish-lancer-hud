@@ -69,7 +69,7 @@ export const SimpleActionMacros = {
   },
   Deploy_Item: {
     id: "macro-IkOLk9FObJMDgjVz",
-    name: "Deploy_Item",
+    name: "Deploy Item",
     img: "systems/lancer/assets/icons/white/deployable.svg",
     cost: ActivationTypeIcon.None,
     description: `Deploy a drone?`,

@@ -268,91 +268,91 @@ export const friendlyInterdictionAutomation: AutomationGroup = {
   ],
 };
 
+const dfOnDamange: AutomationConfig<TriggerDataOnDamage> = {
+  triggers: ["onDamage"],
+  actionType: "Reaction",
+  frequency: "1/Round",
+  triggerSelf: false,
+  triggerOther: true,
+  outOfCombat: false,
+  autoActivate: true,
+  awaitActivationCompletion: true,
+  checkReaction: true,
+  activationType: "code",
+  activationMode: "instead",
+  evaluate: function (triggerType, triggerData, reactorToken, item, activationName, api) {
+    const ally = triggerData.target;
+    if (!ally || ally.id === reactorToken.id) return false;
+    if (api.hasStatus(reactorToken, "immobilized", "slow", "stunned")) return false;
+    if (!(triggerData.damages ?? []).some((amount) => Number(amount) > 0)) return false;
+    if (api.getTokenDistance(reactorToken, ally) > 5) return false;
+    return api.isFriendly(reactorToken, ally);
+  },
+  activationCode: async function (
+    triggerType,
+    triggerData,
+    reactorToken,
+    item,
+    activationName,
+    api,
+  ) {
+    const ally = triggerData.target;
+    const entry = (triggerData.flowState?.data?.targets ?? []).find(
+      (candidate) => candidate?.target?.id === ally.id,
+    );
+    const redirected = (entry?.damage ?? [])
+      .map((damage) => ({
+        val: String(damage.amount ?? damage.val ?? 0),
+        type: damage.type,
+      }))
+      .filter((damage) => Number(damage.val) > 0);
+    if (!redirected.length) return;
+
+    const summary = redirected.map((damage) => `${damage.val} ${damage.type}`).join(" + ");
+    const ask = await api.askCard({
+      title: "FEARLESS DEFENDER",
+      description: `<b>${ally.name}</b> is taking ${summary}. Take it instead?`,
+      item,
+      originToken: ally,
+      relatedToken: reactorToken,
+      owner: reactorToken,
+      yesText: "Intercept",
+      yesIcon: "fas fa-shield-halved",
+      noText: "Stand down",
+    });
+    if (!ask.confirmed) return;
+    await triggerData.startRelatedFlowToReactor(ask.responderIds[0]);
+
+    await api.moveTokenRuler(reactorToken, {
+      free: true,
+      title: "FEARLESS DEFENDER",
+      description: `Move <b>${reactorToken.name}</b> to a space adjacent to <b>${ally.name}</b>.`,
+    });
+
+    for (const damage of entry.damage ?? []) {
+      if (damage.amount !== undefined) damage.amount = 0;
+      if (damage.val !== undefined) damage.val = 0;
+    }
+
+    // Actor-sourced roll, so it carries no weapon and never reads as a hit on the Bastion.
+    await api.executeDamageRoll(
+      triggerData.triggeringToken,
+      [reactorToken],
+      null,
+      null,
+      `Fearless Defender - intercepted for ${ally.name}`,
+      { damage: redirected },
+    );
+
+    const interdiction = api.findItemByLid(reactorToken.actor, INTERDICTION_LID);
+    if (interdiction)
+      await api.executeItemActivation(interdiction, {}, { interdictionAlly: ally.id });
+  },
+};
+
 export const fearlessDefenderAutomation: AutomationGroup = {
   ...defaults,
-  reactions: [
-    {
-      triggers: ["onDamage"],
-      actionType: "Reaction",
-      frequency: "1/Round",
-      triggerSelf: false,
-      triggerOther: true,
-      outOfCombat: false,
-      autoActivate: true,
-      awaitActivationCompletion: true,
-      checkReaction: true,
-      activationType: "code",
-      activationMode: "instead",
-      evaluate: function (triggerType, triggerData, reactorToken, item, activationName, api) {
-        const ally = triggerData.target;
-        if (!ally || ally.id === reactorToken.id) return false;
-        if (api.hasStatus(reactorToken, "immobilized", "slow", "stunned")) return false;
-        if (!(triggerData.damages ?? []).some((amount) => Number(amount) > 0)) return false;
-        if (api.getTokenDistance(reactorToken, ally) > 5) return false;
-        return api.isFriendly(reactorToken, ally);
-      },
-      activationCode: async function (
-        triggerType,
-        triggerData,
-        reactorToken,
-        item,
-        activationName,
-        api,
-      ) {
-        const ally = triggerData.target;
-        const entry = (triggerData.flowState?.data?.targets ?? []).find(
-          (candidate) => candidate?.target?.id === ally.id,
-        );
-        const redirected = (entry?.damage ?? [])
-          .map((damage) => ({
-            val: String(damage.amount ?? damage.val ?? 0),
-            type: damage.type,
-          }))
-          .filter((damage) => Number(damage.val) > 0);
-        if (!redirected.length) return;
-
-        const summary = redirected.map((damage) => `${damage.val} ${damage.type}`).join(" + ");
-        const ask = await api.askCard({
-          title: "FEARLESS DEFENDER",
-          description: `<b>${ally.name}</b> is taking ${summary}. Take it instead?`,
-          item,
-          originToken: ally,
-          relatedToken: reactorToken,
-          owner: reactorToken,
-          yesText: "Intercept",
-          yesIcon: "fas fa-shield-halved",
-          noText: "Stand down",
-        });
-        if (!ask.confirmed) return;
-        await triggerData.startRelatedFlowToReactor(ask.responderIds[0]);
-
-        await api.moveTokenRuler(reactorToken, {
-          free: true,
-          title: "FEARLESS DEFENDER",
-          description: `Move <b>${reactorToken.name}</b> to a space adjacent to <b>${ally.name}</b>.`,
-        });
-
-        for (const damage of entry.damage ?? []) {
-          if (damage.amount !== undefined) damage.amount = 0;
-          if (damage.val !== undefined) damage.val = 0;
-        }
-
-        // Actor-sourced roll, so it carries no weapon and never reads as a hit on the Bastion.
-        await api.executeDamageRoll(
-          triggerData.triggeringToken,
-          [reactorToken],
-          null,
-          null,
-          `Fearless Defender - intercepted for ${ally.name}`,
-          { damage: redirected },
-        );
-
-        const interdiction = api.findItemByLid(reactorToken.actor, INTERDICTION_LID);
-        if (interdiction)
-          await api.executeItemActivation(interdiction, {}, { interdictionAlly: ally.id });
-      },
-    },
-  ],
+  reactions: [dfOnDamange],
 };
 
 function buildSiegeGuardianAuraCallback(api: LancerAutomationsAPI) {

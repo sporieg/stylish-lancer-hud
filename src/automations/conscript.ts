@@ -33,7 +33,12 @@ const onHit: AutomationConfig<TriggerDataOnHit> = {
     if (!hit) return;
     const ally = hit.target;
     if (!ally) return;
-
+    const hitResults = triggerData.actionData.flowState?.data?.hit_results;
+    if (!Array.isArray(hitResults)) return;
+    const hitResultIndex = hitResults.findIndex(
+      (result: { target?: Token }) => result?.target?.id === ally.id,
+    );
+    if (hitResultIndex < 0) return;
     const ask = await api.askCard({
       title: "BULLET CATCHER",
       description: `Redirect the hit against <b>${ally.name}</b> to <b>${reactorToken.name}</b>?`,
@@ -46,8 +51,8 @@ const onHit: AutomationConfig<TriggerDataOnHit> = {
       noText: "Let the ally take the hit",
     });
     if (!ask.confirmed) return;
-    // As the triggering player, untarget hit.target and target reactorToken instead.
-    hit.target = reactorToken;
+    triggerData.actionData.flowState.data.hit_results[hitResultIndex].target = reactorToken;
+    item.beginSystemFlow();
   },
 };
 
