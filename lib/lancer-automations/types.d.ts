@@ -1224,11 +1224,14 @@ interface AutomationConfig<T extends TriggerDataBase = TriggerData>  {
   [key: string]: any;
 }
 
+type AutomationConfigForTriggerData<T extends TriggerDataBase = TriggerData> =
+  T extends TriggerDataBase ? AutomationConfig<T> : never;
+
 interface AutomationGroup {
   category?: string;
   itemType?: string;
   enabled?: boolean;
-  reactions: AutomationConfig<any>[];
+  reactions: AutomationConfigForTriggerData[];
   [key: string]: any;
 }
 

@@ -47,8 +47,8 @@ const applyDice: AutomationConfig<TriggerDataOnAttack> = {
   awaitActivationCompletion: true,
   frequency: "Unlimited",
   activationType: "code",
-  evaluate(_triggerType, _triggerData) {
-    return true;
+  evaluate(_triggerType, _triggerData, reactorToken) {
+    return game.user.isGM || reactorToken.actor?.isOwner === true;
   },
   async activationCode(_triggerType, triggerData, reactorToken, item, _name, api) {
     const ask = await api.askCard({

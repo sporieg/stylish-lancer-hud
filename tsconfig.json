@@ -31,13 +31,14 @@
     "resolveJsonModule": true,
     "paths": {
       "foundryvtt-lancer/*": ["./lib/foundryvtt-lancer/*"],
-      "Sequencer": ["./lib/FoundryVTT-Sequencer/*"]
+      "Sequencer": ["./lib/FoundryVTT-Sequencer/*"],
+      "LancerAutomations": ["./lib/lancer-automations/*"]
     }
   },
   "include": [
     "./src/**/*.ts",
+    "./lib/lancer-automations/*.d.ts",
     "./lib/stylish-action-hud/stylish-action-hud.d.ts",
-    "./lib/lancer-automations/types.d.ts",
     "./lib/FoundryVTT-Sequencer/types.d.ts"
   ]
 }
