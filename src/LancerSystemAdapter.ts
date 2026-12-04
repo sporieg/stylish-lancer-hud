@@ -18,7 +18,8 @@ import { activateCoreSystem, activateSystem, getItem } from "./actions/item.js";
 import attributeLooks from "./adapters/attributes.js";
 import "./LancerTheme.js";
 import "./automations/index.js";
-import { actions, overcharge } from "./actions/system.js";
+import { actions, isWreck, overcharge, resurrect } from "./actions/system.js";
+import { imgs } from "./images.js";
 
 const isInvade = (a: Pick<LancerActionData, "activation">) => a.activation === "Invade";
 
@@ -90,6 +91,16 @@ const Groups = {
     systemId: "recall-deployable",
     label: "Recall",
     icon: "cci cci-activate",
+    type: "system",
+    visibility: {
+      mode: "only",
+      actorTypes: [ENTRY_TYPE.DEPLOYABLE],
+    },
+  },
+  resurrect: {
+    systemId: "resurrect",
+    label: "Resurrect",
+    img: imgs.la["angel-outfit"],
     type: "system",
     visibility: {
       mode: "only",
@@ -405,12 +416,17 @@ Hooks.once("stylish-action-hud.apiReady", (api: StylishActionHudAPI) => {
           const tokenA = actor.token;
           // This kills the crab
           return tokenA.delete();
+        case Groups.resurrect.systemId:
+          return resurrect(actor);
       }
     }
 
     override getActionCategories(actor: LancerActor): ActionMenuCategory[] {
       return this.getDefaultLayout()
         .filter((a) => _isCategoryVisible(a.visibility, actor))
+        .filter(
+          (a) => a.id !== Groups.resurrect.systemId || (actor.is_deployable() && isWreck(actor)),
+        )
         .filter((a) => {
           // Leave activate on, if you got activations.
           const combatant = getCombatant(actor);
@@ -421,6 +437,7 @@ Hooks.once("stylish-action-hud.apiReady", (api: StylishActionHudAPI) => {
           systemId: cat.systemId,
           label: cat.label,
           icon: cat.icon,
+          img: cat.img,
           type: cat.type,
         }));
     }

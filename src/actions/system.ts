@@ -36,6 +36,13 @@ export const actions = {
     description: "Deal damage to the target and any adjacent targets.",
   },
 } satisfies ActionMap;
+/**
+ *
+ */
+function la(): LancerAutomationsAPI {
+  // @ts-ignore
+  return game.modules.get("lancer-automations").api as LancerAutomationsAPI;
+}
 
 /**
  * To build the overchage item, we need to know the cost by looking it up.
@@ -49,4 +56,47 @@ export function overcharge(actor: LancerMECH): SubMenuItem {
     ...actions.overcharge,
     cost: `${actions.overcharge.cost} ${seq} Heat`,
   };
+}
+
+export function isWreck(actor: LancerActor) {
+  const [token] = actor.getActiveTokens();
+  if (!token) return false;
+  return la().getLAFlag(token.document, "isWreck") ?? false;
+}
+
+export async function resurrect(menuActor: LancerActor) {
+  if (!isWreck(menuActor)) {
+    console.log(`${menuActor.name} is not a wreck.`);
+  }
+  const [token] = menuActor.getActiveTokens();
+  console.log(`Resurrecting ${token.name}!`);
+  const tokenData = la().getLAFlag(token.document, "tokenDocument");
+  if (!tokenData) return token;
+  const actor = game.actors.get(tokenData.actorId) as unknown as LancerMECH;
+  if (!actor) {
+    console.log(`No actor found for wreck token ${token.name}`);
+    return token;
+  }
+  delete tokenData._id;
+  tokenData.x = token.document.x;
+  tokenData.y = token.document.y;
+  const fullRestore = {
+    "system.structure.value": actor.system.structure?.max ?? 1,
+    "system.stress.value": actor.system.stress?.max ?? 1,
+    "system.hp.value": actor.system.hp?.max ?? 1,
+    "system.heat.value": 0,
+    "system.burn": 0,
+    "system.overshield.value": 0,
+  };
+  if (tokenData.actorLink) {
+    await actor.update(fullRestore);
+    const newTokenDoc = await actor.getTokenDocument({ x: tokenData.x, y: tokenData.y });
+    // @ts-ignore
+    await canvas.scene.createEmbeddedDocuments("Token", [newTokenDoc]);
+  } else {
+    const [newToken] = await canvas.scene.createEmbeddedDocuments("Token", [tokenData]);
+    if (newToken?.actor) await newToken.actor.update(fullRestore);
+  }
+  await token.document.delete();
+  return token;
 }
