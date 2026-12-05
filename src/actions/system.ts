@@ -44,17 +44,20 @@ function la(): LancerAutomationsAPI {
   return game.modules.get("lancer-automations").api as LancerAutomationsAPI;
 }
 
+export function overchargeText(actor: LancerMECH): string {
+  const cost = actor.system.overcharge.valueOf();
+  let costs = actor.system.overcharge_sequence.split(",");
+  return costs[Math.min(cost, costs.length)] ?? "1d6";
+}
+
 /**
  * To build the overchage item, we need to know the cost by looking it up.
  * @param actor
  */
 export function overcharge(actor: LancerMECH): SubMenuItem {
-  const cost = actor.system.overcharge.valueOf();
-  let costs = actor.system.overcharge_sequence.split(",");
-  const seq = costs[Math.min(cost, costs.length)];
   return {
     ...actions.overcharge,
-    cost: `${actions.overcharge.cost} ${seq} Heat`,
+    cost: `${actions.overcharge.cost} ${overchargeText(actor)} Heat`,
   };
 }
 

@@ -15,10 +15,10 @@ import {
 import { SimpleActionMacros } from "./actions/macro.js";
 import { get, getCombatant, pilotForMech, visitSubMenuItems } from "./adapters/helpers.js";
 import { activateCoreSystem, activateSystem, getItem } from "./actions/item.js";
-import attributeLooks from "./adapters/attributes.js";
+import attributeLooks, { defaultAttributes } from "./adapters/attributes.js";
 import "./LancerTheme.js";
 import "./automations/index.js";
-import { actions, isWreck, overcharge, resurrect } from "./actions/system.js";
+import { actions, isWreck, overcharge, overchargeText, resurrect } from "./actions/system.js";
 import { imgs } from "./images.js";
 
 const isInvade = (a: Pick<LancerActionData, "activation">) => a.activation === "Invade";
@@ -239,7 +239,10 @@ function byActionType(...activationType: ActivationTypeValue[]) {
     ];
   };
 }
-
+function la(): LancerAutomationsAPI {
+  // @ts-ignore
+  return game.modules.get("lancer-automations").api as LancerAutomationsAPI;
+}
 /**
  * Categories
  *
@@ -264,6 +267,9 @@ Hooks.once("stylish-action-hud.apiReady", (api: StylishActionHudAPI) => {
         if (/^system\.(hull|agi|sys|eng)$/.test(a.path)) {
           a.max = 6;
         }
+        if (/^system\.overcharge$/.test(a.path) && actor.is_mech()) {
+          a.value = overchargeText(actor);
+        }
         //Most attributes won't change, but just in case.
         a.hitFeedback = /^system\.(hp|structure|heat|stress)$/.test(a.path);
         return a;
@@ -277,7 +283,7 @@ Hooks.once("stylish-action-hud.apiReady", (api: StylishActionHudAPI) => {
         // @ts-ignore
         const existingMacros: string[] = actor.getFlag("stylish-action-hud", "macros") || [];
         const exists = existingMacros.find((id) => id === macroId);
-        // You know I really should check if the macro exists and something the player dropepd on.
+        // You know I really should check if the macro exists and something the player depended on.
         if (exists) {
           // @ts-ignore
           StylishAction.removeMacro(macroId);
@@ -309,28 +315,56 @@ Hooks.once("stylish-action-hud.apiReady", (api: StylishActionHudAPI) => {
       return null;
     }
 
-    override getConditions(actor: LancerActor) {
-      return (actor.temporaryEffects || [])
-        .filter((e) => e.img)
-        .map<ConditionData>((e) => {
-          return {
-            id: e.id || e.name,
-            src: e.img,
-            name: e.name || "Unknown",
-            value: null,
-          };
-        });
-    }
-
     override rollStat(actor: LancerActor, path: string, _event: Event) {
       if (this.isStatRollable(path)) {
+        if (path.includes("overcharge") && actor.is_mech()) {
+          // Add a confirm
+          return la()
+            .askCard({
+              title: "Overcharge",
+              description: `Are you sure you want to overcharge for ${overchargeText(actor)} heat?`,
+              icon: "cci cci-heat",
+              yesText: "Heat is a Resource.",
+              yesIcon: "cci cci-status-danger-zone",
+              noIcon: "cci cci-reactor",
+              noText: "Lets Stey Cool",
+              originToken: actor.getActiveTokens()[0],
+            })
+            .then((confirm) => {
+              if (confirm.confirmed) {
+                return actor.beginOverchargeFlow();
+              }
+            });
+        }
+        if (path.includes("save")) {
+          const targets = [...game.user.targets];
+          if (targets.length === 0) {
+            ui.notifications.warn("Target one or more tokens first.");
+            return;
+          }
+          const options = ["HULL", "AGI", "SYSTEMS", "ENGINEERING"].map((stat) => ({ stat }));
+          return la()
+            .pickCard(options, {
+              title: "Choose a save stat",
+              label: (entry) => entry.stat,
+              originToken: actor.getActiveTokens()[0],
+            })
+            .then(async (choice) => {
+              if (!choice) return;
+              return await la().executeSaveVsEffect(targets, {
+                stat: choice.stat,
+                title: "Make a save",
+                origin: actor.getActiveTokens()[0],
+              });
+            });
+        }
         return actor.beginStatFlow(path);
       }
       return null;
     }
 
     override isStatRollable(path: string) {
-      return /^system\.(hull|agi|sys|eng|grit)$/.test(path);
+      return /^system\.(hull|agi|sys|eng|grit|overcharge|save)$/.test(path);
     }
 
     override resolveQuickSlotData(actor: LancerActor, itemId: string): QuickSlotData {
@@ -659,76 +693,10 @@ Hooks.once("stylish-action-hud.apiReady", (api: StylishActionHudAPI) => {
     }
 
     override getDefaultAttributes() {
-      return [
-        { path: "system.hp", label: "HP", color: "#2ca020", style: "bar", combatOnly: true },
-        { path: "system.heat", label: "Heat", color: "#e61c34", style: "bar", combatOnly: true },
-        {
-          path: "system.bond_state.stress",
-          label: "Heat",
-          color: "#e61c34",
-          style: "bar",
-          hideInCombat: true,
-        },
-        // style number = just the number, text number/max
-        {
-          path: "system.structure",
-          label: "Structure",
-          color: "#195e14",
-          style: "bar",
-          combatOnly: true,
-        },
-        {
-          path: "system.stress",
-          label: "Stress",
-          color: "#80101c",
-          style: "bar",
-          combatOnly: true,
-        },
-        // Put your own saves in
-        {
-          path: "system.hull",
-          label: "Hull",
-          color: "#1a6f73",
-          style: "dots",
-          ownerOnly: true,
-          combatOnly: true,
-        },
-        {
-          path: "system.agi",
-          label: "Agility",
-          color: "#1a6f73",
-          style: "dots",
-          ownerOnly: true,
-          combatOnly: true,
-        },
-        {
-          path: "system.sys",
-          label: "System",
-          color: "#1a6f73",
-          style: "dots",
-          ownerOnly: true,
-          combatOnly: true,
-        },
-        {
-          path: "system.eng",
-          label: "Engineering",
-          color: "#1a6f73",
-          style: "dots",
-          ownerOnly: true,
-          combatOnly: true,
-        },
-        {
-          path: "system.grit",
-          label: "Grit",
-          color: "#e61c34",
-          style: "dots",
-          ownerOnly: true,
-          combatOnly: true,
-        },
-      ];
+      return defaultAttributes;
     }
 
-    getTrackableAttributes(actor: LancerActor): TrackableAttribute[] {
+    override getTrackableAttributes(actor: LancerActor): TrackableAttribute[] {
       const type = actor.type;
       return attributeLooks[type];
     }

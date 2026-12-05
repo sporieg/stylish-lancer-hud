@@ -440,6 +440,7 @@ export function getActorActionItems(actor?: LancerMECH | LancerPILOT): ActionIte
                   description: action.detail,
                   cost,
                   isExhausted: !usable,
+                  hasInlineControls: true,
                   uses: item.isLimited() && item.system.uses,
                 },
               };

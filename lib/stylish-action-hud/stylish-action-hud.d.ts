@@ -118,11 +118,15 @@ interface SubMenuActionItem extends Record<string, unknown> {
   isHeader?: boolean;
   isFavorite?: boolean;
   favoritable?: boolean;
+  // isPersonal means did the player add it for themselves.
   isPersonal?: boolean;
   isExhausted?: boolean;
+  // Slightly Dims the item
   isVirtual?: boolean;
   isSingleUse?: boolean;
+  // Puts a cute lil star in there.
   isSignature?: boolean;
+  // Combined with cost, does something.
   hasInlineControls?: boolean;
   uses?: { value: number; max: number };
   customCatIndex?: number;

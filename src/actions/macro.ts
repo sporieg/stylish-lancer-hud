@@ -64,7 +64,7 @@ export const SimpleActionMacros = {
     id: "macro-I712dklTcadB3WJS",
     name: "Shut_Down",
     img: "systems/lancer/assets/icons/white/status_shutdown.svg",
-    cost: ActivationTypeIcon.None,
+    cost: ActivationTypeIcon.Quick,
     description: "",
   },
   Deploy_Item: {
@@ -214,7 +214,7 @@ export const SimpleActionMacros = {
     img: imgs.la["brace"],
   },
   Scan: {
-    id: "macro-g7ydDbpR5frMbd4x",
+    id: "macro-Eiyo2KTNzpKjSXmC",
     name: "Scan",
     img: imgs.la["radar-sweep"],
     cost: ActivationTypeIcon.Quick,
